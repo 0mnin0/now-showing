@@ -1,0 +1,103 @@
+// Finds the installed Chrome or Chromium and starts it with a fresh, empty profile.
+import { accessSync, constants, existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+import { NsError, EXIT } from './errors.mjs';
+
+export async function loadPlaywright() {
+  try {
+    return (await import('playwright-core')).chromium;
+  } catch {
+    const folder = join(import.meta.dirname ?? '.', '..');
+    throw new NsError('The one dependency, playwright-core, is not installed yet.', {
+      next: `Run: npm install --omit=dev --prefix "${folder}"`, exit: EXIT.missing,
+    });
+  }
+}
+
+function candidates(env, platform) {
+  const list = [];
+  if (platform === 'win32') {
+    for (const base of [env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].filter(Boolean)) {
+      list.push(join(base, 'Google', 'Chrome', 'Application', 'chrome.exe'), join(base, 'Chromium', 'Application', 'chrome.exe'));
+    }
+  } else if (platform === 'darwin') {
+    for (const base of ['/Applications', join(env.HOME || '', 'Applications')]) {
+      list.push(join(base, 'Google Chrome.app/Contents/MacOS/Google Chrome'), join(base, 'Chromium.app/Contents/MacOS/Chromium'));
+    }
+  } else {
+    const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
+    for (const name of names) for (const folder of (env.PATH || '').split(delimiter).filter(Boolean)) list.push(join(folder, name));
+    list.push('/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+      '/opt/google/chrome/chrome', '/snap/bin/chromium');
+  }
+  return list;
+}
+
+const installHint = {
+  win32: 'Install it with: winget install Google.Chrome',
+  darwin: 'Install it with: brew install --cask google-chrome',
+  linux: 'Install it with: sudo apt-get install -y chromium (Debian, Ubuntu) or from https://www.google.com/chrome/',
+};
+
+export function findChrome({ env = process.env, platform = process.platform } = {}) {
+  if (env.CHROME_PATH) {
+    if (existsSync(env.CHROME_PATH)) return env.CHROME_PATH;
+    throw new NsError(`CHROME_PATH points to "${env.CHROME_PATH}", but there is no file there.`, {
+      next: 'Correct CHROME_PATH or remove it so the usual places are searched.', exit: EXIT.missing,
+    });
+  }
+  for (const path of candidates(env, platform)) {
+    try { accessSync(path, platform === 'win32' ? constants.F_OK : constants.X_OK); return path; } catch { /* next one */ }
+  }
+  throw new NsError('Chrome or Chromium was not found on this computer.', {
+    next: `${installHint[platform] || installHint.linux}. If it is somewhere unusual, set CHROME_PATH to the program file.`,
+    exit: EXIT.missing,
+  });
+}
+
+export async function launchBrowser({ gpu = false, sandbox } = {}) {
+  const chromium = await loadPlaywright();
+  const executablePath = findChrome();
+  const root = process.platform === 'linux' && process.getuid?.() === 0;
+  const args = [
+    '--autoplay-policy=no-user-gesture-required',
+    '--disable-smooth-scrolling',          // the browser's own smooth scrolling runs in real time
+    '--disable-site-isolation-trials',     // keeps iframes where the address check can see them
+    '--force-color-profile=srgb',
+    '--mute-audio',
+    '--hide-scrollbars',
+  ];
+  if (!gpu) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist');
+  try {
+    return await chromium.launch({
+      executablePath,
+      headless: true,
+      chromiumSandbox: sandbox ?? !(root || process.env.NS_NO_SANDBOX === '1'),
+      args,
+    });
+  } catch (error) {
+    const text = String(error.message);
+    const sandboxTrouble = /sandbox/i.test(text) && !/no-sandbox/.test(text);
+    throw new NsError(`Chrome did not start (${executablePath}).`, {
+      next: sandboxTrouble
+        ? 'This system does not let Chrome build its sandbox. Inside a container you trust, set NS_NO_SANDBOX=1 and try again.'
+        : 'Start Chrome once by hand to see whether it works, or set CHROME_PATH to another Chrome or Chromium.',
+      exit: EXIT.missing,
+      details: text.split('\n').slice(0, 12).join('\n'),
+    });
+  }
+}
+
+// What actually draws: asked from WebGL, not guessed from the options.
+export async function describeRenderer(browser) {
+  const page = await browser.newPage();
+  try {
+    const renderer = await page.evaluate(() => {
+      const gl = document.createElement('canvas').getContext('webgl');
+      if (!gl) return null;
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    });
+    return { renderer, gpu: Boolean(renderer) && !/swiftshader|llvmpipe|software|basic render/i.test(renderer) };
+  } finally { await page.close(); }
+}
