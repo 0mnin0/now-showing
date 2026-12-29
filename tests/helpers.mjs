@@ -56,7 +56,7 @@ export async function assertSamePictures(a, b) {
   const differences = [];
   for (const file of list(a)) {
     if (sha256File(join(a, file)) === sha256File(join(b, file))) continue;
-    const text = String(await run('ffmpeg', ['-v', 'error', '-i', join(a, file), '-i', join(b, file), '-lavfi', '[0:v][1:v]psnr=stats_file=-[o];[0:v][1:v]blend=all_mode=difference,format=gray,bbox=min_val=6,metadata=print:file=-[p]', '-map', '[o]', '-f', 'null', '-', '-map', '[p]', '-f', 'null', '-']));
+    const text = String(await run('ffmpeg', ['-v', 'error', '-i', join(a, file), '-i', join(b, file), '-lavfi', '[0:v][1:v]psnr=stats_file=-[o];[0:v][1:v]blend=all_mode=difference,format=gray,bbox=min_val=1,metadata=print:file=-[p]', '-map', '[o]', '-f', 'null', '-', '-map', '[p]', '-f', 'null', '-']));
     const box = Object.fromEntries([...text.matchAll(/bbox\.(\w+)=(\d+)/g)].map((m) => [m[1], m[2]]));
     differences.push(`${file}: ${/psnr_avg:(\S+)/.exec(text)?.[1]} dB, ${box.w ?? 0}x${box.h ?? 0} at ${box.x1 ?? '-'},${box.y1 ?? '-'}`);
   }

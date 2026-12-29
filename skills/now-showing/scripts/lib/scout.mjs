@@ -19,7 +19,7 @@ export async function scout(url, out, { format = '16:9', local = false, gpu = fa
   const browser = await launchBrowser({ gpu });
   let stage;
   try {
-    stage = await openStage(browser, { url, ...view, scale: pictureScale, fps: 20, gate: createGate({ local }), hide, locale });
+    stage = await openStage(browser, { url, ...view, scale: pictureScale, gate: createGate({ local }), hide, locale });
     const stops = []; const hidden = new Map(); const fixed = new Map(); const words = new Set(); const warnings = new Set();
 
     const look = async () => decodePng(await stage.shot({ type: 'png' }));

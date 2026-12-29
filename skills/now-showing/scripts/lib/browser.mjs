@@ -66,6 +66,13 @@ export async function launchBrowser({ gpu = false, sandbox } = {}) {
     '--disable-site-isolation-trials',     // keeps iframes where the address check can see them
     '--force-color-profile=srgb',
     '--disable-lcd-text',                  // coloured edges on letters belong on a monitor, not in a film
+    // Every picture is drawn whole and in the same order, never patched from the one before.
+    '--disable-partial-raster',
+    '--ui-disable-partial-swap',
+    '--disable-checker-imaging',
+    '--disable-threaded-animation',
+    '--run-all-compositor-stages-before-draw',
+    '--disable-new-content-rendering-timeout',
     '--mute-audio',
     '--hide-scrollbars',
   ];

@@ -18,6 +18,8 @@ const withTimeout = (promise, ms, fallback) => {
 // Requests that never end on purpose must not hold up the shoot.
 const ENDLESS = new Set(['websocket', 'eventsource', 'media', 'ping', 'beacon']);
 
+const trace = (text) => { if (process.env.NS_TRACE) console.error(`[${(performance.now() / 1000).toFixed(1)} s] ${text}`); };
+
 export async function openStage(browser, options) {
   const stage = new Stage(browser, options);
   try { await stage.open(); } catch (error) { await stage.close(); throw error; }
@@ -151,9 +153,12 @@ export class Stage {
       });
     }
     // The stopped clock can hold back scripts that wait for a timer, so "load" is awaited but not required.
-    await this.page.waitForLoadState('load', { timeout: Math.min(timeout, 30000) }).catch(() => {});
+    trace('committed');
+    await this.page.waitForLoadState('load', { timeout: Math.min(timeout, 30000) }).catch(() => trace(`no load event, waiting for ${[...this.pending.keys()].map((r) => r.url()).join(', ') || 'nothing'}`));
+    trace('loaded');
     await this.quiet(10000);
     await this.badSelectors();
+    trace('ready');
   }
 
   async badSelectors() {
@@ -179,7 +184,9 @@ export class Stage {
 
   async inFrames(fn, argument) {
     const [main, ...children] = this.page.frames();
+    const started = Date.now();
     const result = await this.inMain(fn, argument);
+    if (Date.now() - started > 1000) trace(`${Date.now() - started} ms for ${fn}`);
     await Promise.all(children.map((frame) => withTimeout(frame.evaluate(fn, argument).catch(() => null), 10000, null)));
     return result;
   }
@@ -207,7 +214,9 @@ export class Stage {
   }
 
   async draw(before = this.lastRequest) {
+    const started = Date.now();
     await this.inMain(() => window.__ns.paint());
+    if (Date.now() - started > 1000) trace(`${Date.now() - started} ms for paint`);
     const children = this.page.frames().slice(1);
     await Promise.all(children.map((frame) => withTimeout(frame.evaluate(() => window.__ns.hold()).catch(() => null), 10000, null)));
     if (this.pending.size || this.lastRequest !== before) {

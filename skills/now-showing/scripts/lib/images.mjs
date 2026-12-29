@@ -1,4 +1,4 @@
-// Small, dependency-free picture helpers: is an image animated, and how much do two shots differ.
+// Small picture helpers without dependencies: is an image animated, and how much do two shots differ.
 import { inflateSync } from 'node:zlib';
 
 export function animatedKind(buffer) {
