@@ -35,4 +35,6 @@ jobs:
       - run: node skills/now-showing/scripts/ns.mjs doctor
       - run: node --test --test-reporter=spec tests/clock.test.mjs
         env: { NS_TRACE: 1 }
+      - run: node tests/diag.mjs
+        env: { NS_TRACE: 1 }
       - run: npm test

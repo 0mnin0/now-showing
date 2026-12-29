@@ -128,6 +128,7 @@
   Element.prototype.attachShadow = function attachShadow(init) {
     const root = nativeAttachShadow.call(this, init);
     roots.add(root);
+    watchVideos(root);
     return root;
   };
   const all = (selector) => {
@@ -254,6 +255,9 @@
       if (state.time === null) state.time = frozenFromStart ? 0 : video.currentTime;
     }
   };
+  // Autoplay starts by itself; without this a short video could be over before the first step.
+  const watchVideos = (root) => root.addEventListener('play', (event) => { if (frozen && event.isTrusted) holdVideos(); }, true);
+  roots.forEach(watchVideos);
   const stepVideos = (ms) => {
     const seeks = [];
     for (const video of all('video')) {

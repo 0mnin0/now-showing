@@ -73,6 +73,12 @@ export class Stage {
     this.watchNetwork();
     this.cdp = await this.context.newCDPSession(this.page);
     await this.watchRequests();
+    // Until the clock takes hold of a new animation, some real time passes, on a slow computer more
+    // than a short animation lasts. At speed 0 the browser itself does not move it at all.
+    if (frozen) {
+      await this.cdp.send('Animation.enable');
+      await this.cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
+    }
     await this.load(loadTimeout);
   }
 

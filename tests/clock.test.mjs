@@ -38,8 +38,8 @@ describe('the four cases, clock stopped on a running page', () => {
       let calls = 0; window.slow = () => { calls = (calls + 1) % 20000; void until(); return calls !== 0; };     // every callback is slow on purpose
       window.__ns.freeze();
       document.getElementById('tr').classList.add('on');
+      window.__ns.hold();                        // a slow computer may need a second until the next call
     });
-    await stage.draw();
     const read = () => stage.page.evaluate(() => ({
       css: new DOMMatrix(getComputedStyle(document.getElementById('css')).transform).m41, raf: window.rafX,
       transition: parseFloat(getComputedStyle(document.getElementById('tr')).left), count: Number(document.getElementById('n').textContent),
@@ -99,11 +99,7 @@ test('a video shows one new picture per frame and ends once', async (t) => {
   const shown = [];
   for (let i = 0; i < 35; i++) {
     await stage.step();
-    shown.push(await stage.page.evaluate(() => {
-      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
-      const pen = canvas.getContext('2d'); pen.drawImage(document.getElementById('video'), 32, 32, 1, 1, 0, 0, 1, 1);
-      return pen.getImageData(0, 0, 1, 1).data[0];
-    }));
+    shown.push(await brightness(stage));
   }
   const rising = steps(shown.slice(0, 29));
   assert.ok(rising.every((step) => step > 0), `every picture is new: ${shown}`);
@@ -125,6 +121,28 @@ test('a page that blocks for 300 ms in every frame still moves evenly', async ()
   between(steps(css), 6.66, 6.67);
   between(steps(raf), 6.66, 6.67);
   await stage.close();
+});
+
+test('what starts while the page loads is filmed from its first moment, however late the first step comes', async (t) => {
+  numbers = await film(t);
+  const stage = await open('late.html');
+  await new Promise((resolve) => { setTimeout(resolve, 1500); });       // longer than all three last
+  const css = []; const transition = []; const shown = [];
+  for (let i = 0; i < 9; i++) {
+    await stage.step();
+    const [a, b] = await stage.page.evaluate(() => [new DOMMatrix(getComputedStyle(document.getElementById('css')).transform).m41, parseFloat(getComputedStyle(document.getElementById('tr')).left)]);
+    css.push(a + 90); transition.push(b); shown.push(await brightness(stage));
+  }
+  between(steps([0, ...css]), 9.99, 10.01);
+  between(steps([0, ...transition]), 9.99, 10.01);
+  assert.ok(shown[0] < 40 && steps(shown).every((step) => step > 0), `the video starts at its beginning: ${shown}`);
+  await stage.close();
+});
+
+const brightness = (stage) => stage.page.evaluate(() => {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+  const pen = canvas.getContext('2d'); pen.drawImage(document.getElementById('video'), 32, 32, 1, 1, 0, 0, 1, 1);
+  return pen.getImageData(0, 0, 1, 1).data[0];
 });
 
 // One second of video in which every picture is a little brighter than the one before.
