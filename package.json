@@ -11,6 +11,6 @@
   "scripts": {
     "setup": "npm ci --prefix skills/now-showing/scripts",
     "demo": "node demo/serve.mjs",
-    "test": "node --test --test-reporter=spec --test-concurrency=2 --test-timeout=600000 tests/clock.test.mjs tests/film.test.mjs tests/messages.test.mjs tests/resume.test.mjs tests/safety.test.mjs tests/scout.test.mjs"
+    "test": "node --test --test-reporter=spec --test-concurrency=2 --test-timeout=300000 tests/clock.test.mjs tests/film.test.mjs tests/messages.test.mjs tests/resume.test.mjs tests/safety.test.mjs tests/scout.test.mjs"
   }
 }

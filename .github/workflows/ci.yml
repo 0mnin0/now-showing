@@ -12,7 +12,7 @@ jobs:
   test:
     name: ${{ matrix.os }}, Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -33,9 +33,4 @@ jobs:
         run: choco install ffmpeg -y --no-progress
       - run: npm run setup
       - run: node skills/now-showing/scripts/ns.mjs doctor
-      - run: node --test --test-reporter=spec tests/clock.test.mjs
-        env: { NS_TRACE: 1 }
-      - run: node tests/diag.mjs
-        if: runner.os == 'Windows'
-        env: { NS_TRACE: 1 }
       - run: npm test
