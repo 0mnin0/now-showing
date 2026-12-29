@@ -2,8 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { sha256File } from '../skills/now-showing/scripts/lib/out.mjs';
-import { ns, scratch, serveSite, start, writePlan } from './helpers.mjs';
+import { assertSamePictures, ns, scratch, serveSite, start, writePlan } from './helpers.mjs';
 
 let site;
 before(async () => { site = await serveSite(); });
@@ -35,9 +34,8 @@ test('continuing after a crash gives the same pictures as a run without one', as
   assert.equal(code, 0, stdout);
   assert.ok(json.already >= 13 && json.taken + json.already === 60, stdout);
   for (const scene of ['clocks', 'curve']) {
-    const files = pictures(join(whole, '16x9/frames', scene));
+    const files = await assertSamePictures(join(whole, '16x9/frames', scene), join(broken, '16x9/frames', scene));
     assert.equal(files.length, 30);
-    for (const file of files) assert.equal(sha256File(join(broken, '16x9/frames', scene, file)), sha256File(join(whole, '16x9/frames', scene, file)), `${scene}/${file}`);
   }
   assert.match((await ns(['status', '--out', broken])).stdout, /60 of 60 frames, finished/);
 });

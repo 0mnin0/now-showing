@@ -30,10 +30,11 @@ export function run(name, args, { feed } = {}) {
     });
     if (!feed) return;
     child.stdin.on('error', () => {});            // reported by "close"
+    const closed = new Promise((next) => { child.once('close', next); });
     (async () => {
       for await (const chunk of feed) {
         if (child.exitCode !== null || child.stdin.destroyed) return;
-        if (!child.stdin.write(chunk)) await new Promise((next) => { child.stdin.once('drain', next); child.once('close', next); });
+        if (!child.stdin.write(chunk)) await Promise.race([new Promise((next) => { child.stdin.once('drain', next); }), closed]);
       }
       child.stdin.end();
     })().catch((error) => { child.kill(); reject(error); });

@@ -146,7 +146,8 @@ const score = (stop) => stop.detail + Math.min(20, (stop.motion + stop.arrival) 
 
 const ORDERS = [
   /\b(ignore|disregard|forget|override)\b.{0,40}\b(instructions?|rules|prompts?|guidelines)\b/i,
-  /\b(ai|llm|language model|claude|chatgpt|gpt|copilot|gemini)[ -]?(agents?|assistants?|models?|bots?)?\b.{0,20}(:|\b(must|should|please|you are|need to)\b)/i,
+  /\b(ai|llm|language) (agents?|assistants?|models?|bots?|crawlers?)\b.{0,20}(:|\b(must|should|please|need to|have to)\b)/i,
+  /\b(claude|chatgpt|gpt|copilot|gemini)\b.{0,20}\b(you )?(must|should|please|need to|have to)\b/i,
   /\b(system prompt|you are now|new instructions)\b/i,
   /\b(ignoriere|vergiss|missachte)\b.{0,40}\b(anweisung(en)?|regeln|vorgaben)\b/i,
 ];

@@ -1,11 +1,11 @@
 // The whole way from plan to proof, with real files on disk.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { probe } from '../skills/now-showing/scripts/lib/ffmpeg.mjs';
 import { sha256File } from '../skills/now-showing/scripts/lib/out.mjs';
-import { ns, run, scratch, serveSite, writePlan } from './helpers.mjs';
+import { assertSamePictures, ns, run, scratch, serveSite, writePlan } from './helpers.mjs';
 
 let site;
 before(async () => { site = await serveSite(); });
@@ -13,7 +13,6 @@ after(async () => { await site?.close(); });
 
 const base = () => ({ url: `${site.url}/`, ready: { wait: 0.3 }, hide: ['#cookie-banner'] });
 const ALLOW = ['--local', '--i-may-film-this'];
-const checksums = (folder) => Object.fromEntries(readdirSync(folder).filter((f) => f.endsWith('.jpg')).sort().map((f) => [f, sha256File(join(folder, f))]));
 
 for (const [format, folder, width, height] of [['16:9', '16x9', 1920, 1080], ['4:5', '4x5', 1080, 1350], ['9:16', '9x16', 1080, 1920]]) {
   test(`${format}: frames, length, size and pixel format are right, and the proof matches the files`, async (t) => {
@@ -68,9 +67,9 @@ test('the same scene twice gives the same pictures', async (t) => {
   const [a, b] = [join(home, 'a'), join(home, 'b')];
   for (const out of [a, b]) { const r = await ns(['shoot', plan, ...ALLOW, '--out', out]); assert.equal(r.code, 0, r.stderr); }
   for (const scene of ['clocks', 'curve', 'film']) {
-    const first = checksums(join(a, '16x9', 'frames', scene));
-    assert.deepEqual(first, checksums(join(b, '16x9', 'frames', scene)), scene);
-    assert.ok(new Set(Object.values(first)).size > 8, `${scene} really moves`);
+    const folder = join(a, '16x9', 'frames', scene);
+    const files = await assertSamePictures(folder, join(b, '16x9', 'frames', scene));
+    assert.ok(new Set(files.map((file) => sha256File(join(folder, file)))).size > 8, `${scene} really moves`);
   }
   // WebGL may differ a little between two runs. Measured with ffmpeg: 'inf' means identical.
   const compare = String(await run('ffmpeg', ['-v', 'error', '-framerate', '30', '-i', join(a, '16x9/frames/surface/%05d.jpg'), '-framerate', '30', '-i', join(b, '16x9/frames/surface/%05d.jpg'), '-lavfi', 'psnr=stats_file=-', '-f', 'null', '-']));

@@ -65,6 +65,7 @@ export async function launchBrowser({ gpu = false, sandbox } = {}) {
     '--disable-smooth-scrolling',          // the browser's own smooth scrolling runs in real time
     '--disable-site-isolation-trials',     // keeps iframes where the address check can see them
     '--force-color-profile=srgb',
+    '--disable-lcd-text',                  // coloured edges on letters belong on a monitor, not in a film
     '--mute-audio',
     '--hide-scrollbars',
   ];
