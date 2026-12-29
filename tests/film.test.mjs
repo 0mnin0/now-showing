@@ -95,6 +95,9 @@ test('the preview has half the size and ten frames per second', async (t) => {
   assert.equal(code, 0, stdout);
   assert.deepEqual([json.film.width, json.film.height, json.film.frames], [960, 540, 10]);
   assert.ok(existsSync(join(out, '16x9', 'preview', 'preview.mp4')));
+  const upright = await ns(['preview', writePlan(home, { ...base(), format: '4:5', scenes: [{ id: 'one', seconds: 0.3, move: { type: 'hold' } }], order: ['one'] }, 'upright.json'), '--local', '--out', out, '--json']);
+  assert.equal(upright.code, 0, upright.stdout);
+  assert.deepEqual([upright.json.film.width, upright.json.film.height, upright.json.film.frames], [540, 674, 3]);
   // The preview shows the same moments as every third picture of the real shoot.
   await ns(['shoot', plan, '--local', '--out', out]);
   const psnr = String(await run('ffmpeg', ['-v', 'error', '-i', join(out, '16x9/preview/frames/one/00008.jpg'), '-i', join(out, '16x9/frames/one/00022.jpg'), '-lavfi', '[1:v]scale=960:540:flags=area[b];[0:v][b]psnr=stats_file=-', '-f', 'null', '-']));

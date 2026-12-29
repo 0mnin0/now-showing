@@ -7,7 +7,9 @@ import { assertComplete, framesOf, shootingSettings } from './shoot.mjs';
 
 export async function cut(plan, out, { preview = false, crf = 18, maxMb = null, say = () => {} } = {}) {
   const { folder, files } = assertComplete(plan, out, preview);
-  const { fps, width, height } = shootingSettings(plan, preview);
+  const { fps, ...size } = shootingSettings(plan, preview);
+  // H.264 needs even numbers; half of 1350 is 675, so that preview loses its last row.
+  const [width, height] = [size.width, size.height].map((side) => side - (side % 2));
   const seconds = files.length / fps;
   const target = out.path(folder, preview ? 'preview.mp4' : 'trailer.mp4');
   const work = out.path(folder, '.cut.mp4');
@@ -21,7 +23,7 @@ export async function cut(plan, out, { preview = false, crf = 18, maxMb = null, 
     if (audio) args.push('-i', audioFile);
     args.push('-map', '0:v:0',
       // Chrome's JPEG files are full range BT.601; video players expect limited range BT.709.
-      '-vf', 'scale=in_range=full:in_color_matrix=bt601:out_range=limited:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p',
+      '-vf', `crop=${width}:${height}:0:0,scale=in_range=full:in_color_matrix=bt601:out_range=limited:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p`,
       '-c:v', 'libx264', '-preset', preview ? 'veryfast' : 'slow', '-crf', String(quality), '-profile:v', 'high',
       '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv');
     if (audio) {

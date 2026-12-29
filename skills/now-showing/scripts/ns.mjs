@@ -166,7 +166,7 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
       if (progress.state !== 'running' || Date.now() >= limit) {
         const { readable } = await import('./lib/shoot.mjs');
         const words = {
-          running: `${progress.step ?? 'filming'}${progress.scene ? ` scene "${progress.scene}"` : ''}, about ${readable(progress.secondsLeft)} left`, done: 'finished', estimated: 'measured, not finished',
+          running: `${progress.step ?? 'filming'}${progress.scene ? ` scene "${progress.scene}"` : ''}${progress.approaching ? `, on the way to scene "${progress.approaching.scene}" (${progress.approaching.percent}%)` : ''}, about ${readable(progress.secondsLeft)} left`, done: 'finished', estimated: 'measured, not finished',
           interrupted: 'interrupted. Run the same command again, it continues where it stopped', failed: `stopped: ${progress.error}`,
         };
         finish(progress, `${progress.what} ${progress.format}: ${progress.done} of ${progress.total} frames, ${words[progress.state]}`);

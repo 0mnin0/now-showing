@@ -100,7 +100,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
   const estimate = () => {
     if (!measured.length) return null;
     const mean = (key) => measured.reduce((sum, m) => sum + m[key], 0) / measured.length;
-    const costs = scenes.map((job) => (job.filming ? 0 : stepsToStart(job) * mean('perStep')) + job.missing.filter((f) => !f.done).length * mean('perFrame'));
+    const costs = scenes.map((job) => (job.filming ? 0 : Math.max(0, stepsToStart(job) - (job.steps ?? 0)) * mean('perStep')) + job.missing.filter((f) => !f.done).length * mean('perFrame'));
     const together = costs.reduce((a, b) => a + b, 0) / Math.max(1, Math.min(jobs, scenes.length));
     return Math.round(Math.max(together, ...costs));
   };
@@ -119,6 +119,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
     frame.done = true;
     done++;
     progress.scene = job.entry.id;
+    progress.approaching = null;
     progress.secondsLeft = estimate();
     report();
   };
@@ -156,6 +157,13 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
     // A push is drawn with more pixels than needed at its widest, never enlarged afterwards.
     const extra = entry.move.type === 'push' ? Math.min(3, Math.ceil(entry.move.zoom ?? 1.5)) : 1;
     const stage = await stageFor(browser, settings.scale * extra);
+    // The way to a late scene can take minutes without a single picture. Show that it goes on.
+    const watch = setInterval(() => {
+      job.steps = stage.elapsed / stage.frameMs;
+      progress.approaching = { scene: entry.id, percent: Math.min(99, Math.round((job.steps / Math.max(1, stepsToStart(job))) * 100)) };
+      progress.secondsLeft = estimate();
+      report();
+    }, 2000);
     try {
       const ready = { ...plan.ready, ...entry.ready };
       await stage.ready({ ...ready, wait: ready.wait * 1000, timeout: (ready.timeout ?? 30) * 1000 });
@@ -174,6 +182,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
       const looks = new Set([job.missing[0].k, job.missing[Math.floor(job.missing.length / 2)].k, last]);
       const perStep = (Date.now() - start) / 1000 / Math.max(1, stepsToStart(job));
       job.filming = true;
+      clearInterval(watch);
       const times = [];
       for (let k = 0; k <= last; k++) {
         if (stop) return;
@@ -194,7 +203,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
       }
       for (const { url, reason, main } of stage.refused) if (main) warnings.add(`the page tried to go to ${url} (${reason}); this was stopped`);
       save();
-    } finally { await stage.close(); }
+    } finally { clearInterval(watch); await stage.close(); }
   };
 
   const lane = async () => {
@@ -226,6 +235,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
     progress.state = estimateOnly ? 'estimated' : more ? 'running' : 'done';
     progress.step = more ? 'cutting' : null;
     progress.scene = null;
+    progress.approaching = null;
     progress.secondsLeft = estimateOnly ? estimate() : 0;
   } catch (error) {
     progress.state = 'failed';
