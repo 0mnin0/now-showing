@@ -91,13 +91,18 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
   const lanes = Math.max(1, Math.min(jobs, queue.length));
   if (already) say(`${already} of ${total} pictures are already there, continuing with the rest.`);
 
+  // Three pictures are measured in every scene; the way to the start of a scene costs time too.
   const measured = [];
+  const stepsToStart = ({ entry }) => {
+    const { wheel = 0, every = 0.35, wait = 0 } = entry.start ?? {};
+    return ({ ...plan.ready, ...entry.ready }.wait + Math.abs(wheel) * every + wait) * plan.fps;
+  };
   const estimate = () => {
     if (!measured.length) return null;
     const mean = (key) => measured.reduce((sum, m) => sum + m[key], 0) / measured.length;
-    const open = scenes.reduce((sum, job) => sum + job.missing.filter((f) => !f.done).length, 0);
-    const toStart = scenes.filter((job) => !job.opened).length;
-    return Math.round((open * mean('perFrame') + toStart * mean('runUp')) / Math.max(1, Math.min(jobs, scenes.length)));
+    const costs = scenes.map((job) => (job.filming ? 0 : stepsToStart(job) * mean('perStep')) + job.missing.filter((f) => !f.done).length * mean('perFrame'));
+    const together = costs.reduce((a, b) => a + b, 0) / Math.max(1, Math.min(jobs, scenes.length));
+    return Math.round(Math.max(together, ...costs));
   };
   let announced = false;
   const announce = () => {
@@ -148,7 +153,6 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
   const filmScene = async (browser, job) => {
     const { entry } = job;
     const start = Date.now();
-    job.opened = true;
     // A push is drawn with more pixels than needed at its widest, never enlarged afterwards.
     const extra = entry.move.type === 'push' ? Math.min(3, Math.ceil(entry.move.zoom ?? 1.5)) : 1;
     const stage = await stageFor(browser, settings.scale * extra);
@@ -168,7 +172,8 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
       const wanted = new Map(job.missing.map((frame) => [frame.k, frame]));
       const last = job.missing[job.missing.length - 1].k;
       const looks = new Set([job.missing[0].k, job.missing[Math.floor(job.missing.length / 2)].k, last]);
-      const runUp = (Date.now() - start) / 1000;
+      const perStep = (Date.now() - start) / 1000 / Math.max(1, stepsToStart(job));
+      job.filming = true;
       const times = [];
       for (let k = 0; k <= last; k++) {
         if (stop) return;
@@ -182,7 +187,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
         times.push((Date.now() - begin) / 1000);
         if (looks.has(k)) for (const warning of await stage.uncontrolled()) warnings.add(warning);
         if (times.length === Math.min(3, job.missing.length)) {
-          measured.push({ perFrame: times.reduce((a, b) => a + b, 0) / times.length * (settings.stride), runUp });
+          measured.push({ perFrame: times.reduce((a, b) => a + b, 0) / times.length + (settings.stride - 1) * perStep, perStep });
           announce();
           if (estimateOnly) { save(); return; }
         }
