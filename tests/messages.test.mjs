@@ -70,6 +70,8 @@ test('a card may only say what is on the page', () => {
   const card = (text, small) => isOnPage({ text, small }, lines, 'https://www.example.com/x');
   assert.ok(card('Three clocks. One moon.'));
   assert.ok(card('Follow the moon', 'example.com'));
+  assert.ok(isOnPage({ text: 'Set once a month' }, ['S', 'et', ' once', ' a m', 'onth'], 'https://example.com'), 'a heading cut into letters');
   assert.ok(!card('The best clocks'));
+  assert.ok(!card('lock'), 'part of a word is not a word');
   assert.ok(!card('Three clocks', 'other.com'));
 });

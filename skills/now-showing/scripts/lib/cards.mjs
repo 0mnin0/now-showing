@@ -9,6 +9,7 @@ export async function pageText(stage) {
   return stage.inMain(() => {
     const parts = [document.title];
     for (const meta of document.querySelectorAll('meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[property="og:site_name"]')) parts.push(meta.content);
+    for (const element of [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,a,button')].slice(0, 2000)) parts.push(element.textContent.trim());
     const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT, (node) =>
       (node.parentElement?.closest('script,style,noscript,template') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
     while (walker.nextNode()) { const line = walker.currentNode.data.trim(); if (line) parts.push(line); }
@@ -18,7 +19,17 @@ export async function pageText(stage) {
 
 export function isOnPage(card, lines, url) {
   const page = ` ${plainText(lines.join(' '))} `;
-  const has = (text) => !text || page.includes(` ${plainText(text)} `) || plainText(text) === plainText(siteOf(url)) || plainText(text) === plainText(new URL(url).hostname);
+  // Pages that animate their headings cut them into single words or letters, so spaces do not count
+  // when several words are compared, or when a word is all that an element says.
+  const tight = (s) => plainText(s).replaceAll(' ', '');
+  const pageTight = tight(lines.join(''));
+  const whole = new Set(lines.map(tight));
+  const has = (text) => {
+    if (!text) return true;
+    const words = plainText(text);
+    if (words === plainText(siteOf(url)) || words === plainText(new URL(url).hostname)) return true;
+    return page.includes(` ${words} `) || whole.has(tight(text)) || (words.split(' ').length > 1 && pageTight.includes(tight(text)));
+  };
   return has(card.text) && has(card.small);
 }
 

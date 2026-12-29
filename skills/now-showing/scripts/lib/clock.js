@@ -308,11 +308,18 @@
     };
   }
 
-  // One real frame of the browser. Frames that are never drawn (hidden iframes) must not block forever.
+  // One real frame of the browser, waited for until everything it sets off has run: scroll and resize
+  // handlers, and last the callbacks of all IntersectionObservers. Those come as a task some time
+  // after the frame. A fresh observer of our own is told last, so when it is, all others have been.
+  // Frames that are never drawn (hidden iframes) must not block forever.
+  const Observer = window.IntersectionObserver;
   const realFrame = () => new Promise((resolve) => {
-    const timeout = nativeSetTimeout(resolve, document.hidden || window !== window.top ? 100 : 30000);
-    nativeRaf(() => { nativeClearTimeout(timeout); channelTurn().then(resolve); });
-  });
+    let observer;
+    const done = () => { nativeClearTimeout(timeout); observer.disconnect(); resolve(); };
+    const timeout = nativeSetTimeout(done, document.hidden || window !== window.top ? 100 : 30000);
+    observer = new Observer(done);
+    observer.observe(document.documentElement);
+  }).then(channelTurn);
   let frozenFromStart = false;
 
   const api = {
@@ -365,9 +372,11 @@
     // Lets the browser draw, and holds anything that started because of the drawing
     // (IntersectionObserver callbacks, scroll handlers, ...).
     async paint() {
-      await realFrame();                       // observers run, and may start something
-      await realFrame();                       // that is drawn here
-      if (api.hold()) await realFrame();
+      // The first frame may start something, and what it starts may start something again.
+      for (let i = 0; i < 6; i++) {
+        await realFrame();
+        if (!api.hold() && i > 0) break;
+      }
     },
     hold() {
       holdVideos();
