@@ -8,7 +8,8 @@ const base = ['--autoplay-policy=no-user-gesture-required', '--disable-smooth-sc
 const patch = ['--disable-partial-raster', '--ui-disable-partial-swap', '--disable-checker-imaging', '--disable-threaded-animation'];
 const all = [...patch, '--run-all-compositor-stages-before-draw', '--disable-new-content-rendering-timeout'];
 const cpu = '--disable-gpu-rasterization';
-const sets = { 'patch, cpu': [...base, ...patch, cpu], 'all, cpu': [...base, ...all, cpu], 'patch, cpu, no gpu compositing': [...base, ...patch, cpu, '--disable-gpu-compositing'] };
+const now = [...base, ...patch, cpu, '--disable-gpu-compositing'];
+const sets = { now, 'now, no proxy': [...now, '--no-proxy-server'] };
 const site = await serveSite();
 async function once(args) {
   const browser = await chromium.launch({ executablePath: findChrome(), args, chromiumSandbox: false });

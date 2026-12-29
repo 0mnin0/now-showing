@@ -73,12 +73,11 @@ export async function launchBrowser({ gpu = false, sandbox } = {}) {
     '--ui-disable-partial-swap',
     '--disable-checker-imaging',
     '--disable-threaded-animation',
-    '--run-all-compositor-stages-before-draw',
-    '--disable-new-content-rendering-timeout',
     '--mute-audio',
     '--hide-scrollbars',
   ];
-  if (!gpu) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist');
+  if (!gpu) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
+    '--disable-gpu-compositing');            // without a graphics card the detour over a driver only costs time
   try {
     return await chromium.launch({
       executablePath,
