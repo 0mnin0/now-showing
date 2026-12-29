@@ -39,6 +39,7 @@ describe('the four cases, clock stopped on a running page', () => {
       window.__ns.freeze();
       document.getElementById('tr').classList.add('on');
     });
+    await stage.draw();
     const read = () => stage.page.evaluate(() => ({
       css: new DOMMatrix(getComputedStyle(document.getElementById('css')).transform).m41, raf: window.rafX,
       transition: parseFloat(getComputedStyle(document.getElementById('tr')).left), count: Number(document.getElementById('n').textContent),

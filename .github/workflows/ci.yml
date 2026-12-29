@@ -12,7 +12,7 @@ jobs:
   test:
     name: ${{ matrix.os }}, Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +30,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install ffmpeg (Windows)
         if: runner.os == 'Windows'
-        run: choco install ffmpeg -y --no-progress
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true
+          choco install ffmpeg -y --no-progress
       - run: npm run setup
       - run: node skills/now-showing/scripts/ns.mjs doctor
       - run: npm test

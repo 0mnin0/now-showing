@@ -98,7 +98,8 @@
   const fire = (id) => {
     const timer = timers.get(id);
     if (!timer) return;
-    if (timer.repeat) timer.at += timer.ms; else timers.delete(id);
+    // A busy page falls behind with its intervals. Browsers drop the missed turns, so does this.
+    if (timer.repeat) timer.at = Math.max(timer.at + timer.ms, now()); else timers.delete(id);
     nesting = timer.level;
     try {
       if (typeof timer.callback === 'function') timer.callback.apply(window, timer.args);
@@ -331,7 +332,10 @@
       virtual = realNow();
       dateOffset = realDateNow() - virtual;
       frozen = true;
-      for (const timer of timers.values()) nativeClearTimeout(timer.native);
+      for (const timer of timers.values()) {
+        nativeClearTimeout(timer.native);
+        timer.at = Math.max(timer.at, virtual + 0.001);      // overdue ones come first after the stop
+      }
       for (const entry of frames.values()) if (entry.native) { nativeCaf(entry.native); entry.native = null; }
       holdVideos();
       adopt(false);
