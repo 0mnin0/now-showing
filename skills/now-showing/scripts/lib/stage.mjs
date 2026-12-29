@@ -196,9 +196,12 @@ export class Stage {
   }
 
   // One step of the clock everywhere, then drawing. Nothing the network owes the page is skipped.
-  async step(ms = this.frameMs, { draw = true } = {}) {
+  // `camera` scrolls or moves the mouse at the right moment inside the step.
+  async step(ms = this.frameMs, { draw = true, camera } = {}) {
     const before = this.lastRequest;
-    await this.inFrames((time) => window.__ns.step(time), ms);
+    await this.inFrames((time) => window.__ns.advance(time), ms);
+    if (camera) await camera();
+    await this.inFrames(() => window.__ns.frame());
     this.elapsed += ms;
     if (draw) await this.draw(before);
   }
@@ -304,13 +307,18 @@ export class Stage {
     return box;
   }
 
-  async shot({ clip, quality = 95, type = 'jpeg' } = {}) {
-    const { width, height } = this.size;
-    const options = { format: type, fromSurface: true, captureBeyondViewport: false };
+  // `clip` is a part of the window in CSS pixels. Chrome draws it anew at the size asked for, so
+  // text and shapes stay sharp when a part is shown larger.
+  async shot({ clip, pixels = this.size.scale, quality = 95, type = 'jpeg' } = {}) {
+    const { x, y, width, height } = clip ?? { x: 0, y: 0, width: this.size.width, height: this.size.height };
+    const scrolled = await this.inMain(() => ({ x: window.scrollX, y: window.scrollY }));
+    const options = {
+      format: type, fromSurface: true, captureBeyondViewport: false,
+      clip: { x: x + scrolled.x, y: y + scrolled.y, width, height, scale: (this.size.width * pixels) / width },
+    };
     if (type === 'jpeg') options.quality = quality;
-    if (clip) options.clip = clip;
     const { data } = await withTimeout(this.cdp.send('Page.captureScreenshot', options), 180000, {});
-    if (!data) throw new NsError(`Chrome did not return a picture (${width}x${height}).`, { next: 'Run the same command again, it continues where it stopped.' });
+    if (!data) throw new NsError('Chrome did not return a picture.', { next: 'Run the same command again, it continues where it stopped.' });
     return Buffer.from(data, 'base64');
   }
 

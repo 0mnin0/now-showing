@@ -73,7 +73,7 @@ export async function scout(url, out, { format = '16:9', local = false, gpu = fa
       for (let i = 0; i < count; i++) {
         const { length } = await stage.scroller();                // it can grow while pictures load
         const to = Math.round((length * i) / (count - 1));
-        for (let part = 1; part <= 5; part++) { await stage.scrollTo(from + ((to - from) * part) / 5); await stage.step(); }
+        for (let part = 1; part <= 5; part++) { await stage.step(stage.frameMs, { camera: () => stage.scrollTo(from + ((to - from) * part) / 5) }); }
         from = to;
         const arriving = await look();                            // things that fade in do it now
         await stage.run(250);
@@ -86,8 +86,10 @@ export async function scout(url, out, { format = '16:9', local = false, gpu = fa
       for (let notch = 1; stops.length < maxStops + 5; notch++) {
         if (notch > 1) await stage.wheel(120);
         const arriving = await look();
-        await stage.run(WHEEL_EVERY * 1000);
-        if (notch % notches) continue;
+        // Looking takes 200 ms of page time, so every notch lasts exactly as long as in the shoot.
+        const looking = notch % notches === 0;
+        await stage.run(WHEEL_EVERY * 1000 - (looking ? 200 : 0));
+        if (!looking) continue;
         const arrival = difference(arriving, await look());
         await note({ at: 'wheel', start: { wheel: notch, every: WHEEL_EVERY } }, arrival);
         const [a, b] = stops.slice(-2);

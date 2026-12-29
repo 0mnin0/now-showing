@@ -173,12 +173,11 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
       for (let k = 0; k <= last; k++) {
         if (stop) return;
         const begin = Date.now();
-        await direct.before(k);
-        await stage.step();
+        await stage.step(stage.frameMs, { camera: () => direct.before(k) });
         const frame = wanted.get(k);
         if (entry.move.type === 'click' && Math.round((entry.move.at ?? 0.5) * plan.fps) === k) clicks.push({ scene: entry.id, element: entry.move.element, at: entry.move.at ?? 0.5 });
         if (!frame) continue;
-        const picture = await capture(stage, direct.clip(k), settings, extra);
+        const picture = await stage.shot({ clip: direct.clip(k), pixels: settings.scale });
         takeFrame(job, frame, picture);
         times.push((Date.now() - begin) / 1000);
         if (looks.has(k)) for (const warning of await stage.uncontrolled()) warnings.add(warning);
@@ -240,16 +239,6 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
     folder, taken: done - already, total, already, seconds, secondsLeft: progress.secondsLeft, estimateOnly, warnings: sceneWarnings(plan, out, folder),
     perFrame: measured.length ? measured.reduce((sum, m) => sum + m.perFrame, 0) / measured.length : null,
   };
-}
-
-async function capture(stage, clip, settings, extra) {
-  if (!clip) return stage.shot();
-  return stage.shot({
-    clip: {
-      x: clip.x, y: clip.y, width: clip.width, height: clip.height,
-      scale: clip.zoom / extra,
-    },
-  });
 }
 
 export function sceneWarnings(plan, out, folder) {

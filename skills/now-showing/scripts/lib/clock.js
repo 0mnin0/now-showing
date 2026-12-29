@@ -3,7 +3,7 @@
 // This file runs inside the page, before any of the page's own scripts, in every frame.
 // While the clock is frozen, nothing on the page moves on its own: performance.now, Date,
 // requestAnimationFrame, timers, CSS and Web Animations, SVG animations and <video> all wait.
-// `__ns.step(ms)` moves all of them forward by exactly the same amount.
+// `__ns.advance(ms)` and `__ns.frame()` move all of them forward by exactly the same amount.
 //
 // It is plain browser JavaScript, injected as text. It is not imported by Node.
 (() => {
@@ -24,7 +24,7 @@
   const waiting = [];
   channel.port1.onmessage = () => { const next = waiting.shift(); if (next) next(); };
   // One turn of the event loop, so promises the page resolved in a callback can run.
-  const turn = () => new Promise((resolve) => { waiting.push(resolve); channel.port2.postMessage(0); });
+  const channelTurn = () => new Promise((resolve) => { waiting.push(resolve); channel.port2.postMessage(0); });
 
   // --- state ------------------------------------------------------------------------------
   let frozen = false;
@@ -176,8 +176,10 @@
       const running = animation.playState === 'running' || animation.pending;
       known.set(animation, { running });
       if (!running) continue;
+      const time = animation.currentTime;
       silently('pause', animation);
-      if (rewind) { animation.currentTime = animation.playbackRate < 0 ? animation.currentTime : 0; }
+      // Setting the time also ends the short wait before a pause takes effect.
+      animation.currentTime = rewind && animation.playbackRate > 0 ? 0 : time;
       fresh++;
     }
     return fresh;
@@ -263,16 +265,18 @@
       let time = state.time + (ms / 1000) * (video.playbackRate || 1);
       if (time >= video.duration) {
         if (video.loop) time %= video.duration;
-        else { time = video.duration; state.wants = false; state.ended = true; }
+        else { time = video.duration; state.wants = false; state.ended = true; }   // Chrome fires "ended" for this seek
       }
       state.time = time;
-      state.set = time;
+      // WebM files round their timestamps to whole milliseconds. One millisecond further on, the
+      // picture that belongs to this moment has always begun.
+      state.set = state.ended ? time : Math.min(time + 0.001, video.duration);
       seeks.push(new Promise((resolve) => {
         const done = () => { nativeClearTimeout(timeout); video.removeEventListener('seeked', done); resolve(); };
         const timeout = nativeSetTimeout(() => { notes.lateVideoSeeks++; done(); }, 3000);
         video.addEventListener('seeked', done);
-        video.currentTime = time;
-      }).then(() => { if (state.ended && !state.wants) video.dispatchEvent(new Event('ended')); }));
+        video.currentTime = state.set;
+      }));
     }
     return Promise.all(seeks);
   };
@@ -304,10 +308,10 @@
     };
   }
 
-  // Two real frames: the first one runs observers and scroll handlers, the second one draws them.
-  const paint = () => new Promise((resolve) => {
-    const timeout = nativeSetTimeout(resolve, 30000);
-    nativeRaf(() => nativeRaf(() => { nativeClearTimeout(timeout); resolve(); }));
+  // One real frame of the browser. Frames that are never drawn (hidden iframes) must not block forever.
+  const realFrame = () => new Promise((resolve) => {
+    const timeout = nativeSetTimeout(resolve, document.hidden || window !== window.top ? 100 : 30000);
+    nativeRaf(() => { nativeClearTimeout(timeout); channelTurn().then(resolve); });
   });
   let frozenFromStart = false;
 
@@ -325,7 +329,11 @@
       holdVideos();
       adopt(false);
     },
-    async step(ms) {
+    // A step has two halves. `advance` moves time: timers, animations, videos. Then the camera may
+    // scroll or move the mouse. `frame` does what a browser does in one frame after that: scroll
+    // handlers and observers first, then the page's requestAnimationFrame callbacks. This order
+    // keeps scripts that follow the scroll position in step with it, and makes every run the same.
+    async advance(ms) {
       const end = virtual + ms;
       adopt(true);                             // started between two steps, so it starts now
       for (let guard = 0; guard < 5000; guard++) {
@@ -334,27 +342,32 @@
         if (next === null) break;
         virtual = Math.max(virtual, timers.get(next).at);
         fire(next);
-        await turn();
+        await channelTurn();
       }
       virtual = end;
       holdVideos();
       stepAnimations(ms);
       stepSvg(ms);
       await stepVideos(ms);
+    },
+    async frame() {
+      await realFrame();
+      adopt(true);
       const queue = [...frames];
       for (const [id, entry] of queue) {
         if (!frames.delete(id)) continue;      // cancelled by an earlier callback in this frame
         try { entry.callback(virtual); } catch (error) { console.error(error); }
       }
       adopt(true);
-      await turn();
+      await channelTurn();
       return { frames: queue.length, timers: timers.size, now: virtual };
     },
     // Lets the browser draw, and holds anything that started because of the drawing
     // (IntersectionObserver callbacks, scroll handlers, ...).
     async paint() {
-      await paint();
-      if (api.hold()) await paint();
+      await realFrame();                       // observers run, and may start something
+      await realFrame();                       // that is drawn here
+      if (api.hold()) await realFrame();
     },
     hold() {
       holdVideos();

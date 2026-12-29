@@ -74,11 +74,11 @@ export async function directMove(stage, entry) {
         clip(k) {
           const p = ease(share(k));
           const z = zoom ** p;                          // even speed to the eye, not to the ruler
-          const q = zoom === 1 ? 0 : (1 - 1 / z) / (1 - 1 / zoom);
+          const q = (1 - 1 / z) / (1 - 1 / zoom);
           const w = width / z; const h = height / z;
           const endX = clamp(box.x + box.width / 2 - width / zoom / 2, width - width / zoom);
           const endY = clamp(box.y + box.height / 2 - height / zoom / 2, height - height / zoom);
-          return { x: endX * q, y: endY * q, width: w, height: h, zoom: z };
+          return { x: endX * q, y: endY * q, width: w, height: h };
         },
       };
     }

@@ -1,13 +1,14 @@
 // Finds the installed Chrome or Chromium and starts it with a fresh, empty profile.
 import { accessSync, constants, existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { NsError, EXIT } from './errors.mjs';
 
 export async function loadPlaywright() {
   try {
     return (await import('playwright-core')).chromium;
   } catch {
-    const folder = join(import.meta.dirname ?? '.', '..');
+    const folder = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '');
     throw new NsError('The one dependency, playwright-core, is not installed yet.', {
       next: `Run: npm install --omit=dev --prefix "${folder}"`, exit: EXIT.missing,
     });
