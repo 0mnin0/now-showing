@@ -48,9 +48,9 @@ export async function cut(plan, out, { preview = false, crf = 18, maxMb = null, 
     let frames = await encode(quality);
     while (maxMb && statSync(work).size > maxMb * 1e6) {
       if (quality >= 40) throw new NsError(`The film does not fit into ${maxMb} MB.`, { next: 'Allow more with --max-mb or make the trailer shorter.' });
-      // At first four steps of crf are taken to halve the file, afterwards what the last try has shown.
+      // At first three steps of crf are taken to halve the file, afterwards what the last try has shown.
       const size = statSync(work).size;
-      const halving = last ? (quality - last.quality) / Math.max(0.05, Math.log2(last.size / size)) : 4;
+      const halving = last ? (quality - last.quality) / Math.max(0.05, Math.log2(last.size / size)) : 3;
       const step = halving * Math.log2(size / (maxMb * 1e6));
       const next = quality + Math.max(1, last ? Math.ceil(step) : Math.floor(step));
       last = { quality, size };

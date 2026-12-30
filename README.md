@@ -2,7 +2,7 @@
 
 **Your website, filmed as its own trailer.** A skill for Claude Code that finds the scenes on a live page, films them frame by frame, and proves with numbers how much of the film is really your site.
 
-<a href="examples/omnino/trailer.mp4"><img src="examples/omnino/poster.jpg" width="430" alt="A frame from the trailer of omnino.cc: a snake surfaces at night, the name OMNINO glows on the horizon"></a>
+<a href="examples/omnino/trailer.mp4"><img src="examples/omnino/poster.jpg" width="860" alt="A frame from the trailer of omnino.cc: a snake surfaces at night, the name OMNINO glows on the horizon"></a>
 
 *Click the picture for the film: 20.2 seconds of [omnino.cc](https://www.omnino.cc/?gl=1), 606 frames, 456 of them straight from the live website, filmed by this tool without a graphics card. The address ends in `?gl=1` so that the page shows its full version on such a computer.*
 
@@ -20,7 +20,7 @@ Claude checks what is installed, asks whether you may film the site, and shows y
 
 ## What it cannot do
 
-- **It is slow without a graphics card.** Every frame is drawn completely, however long that takes. A normal page is done in under a minute, a heavy WebGL page can take an hour. It measures and tells you before it starts.
+- **It is slow without a graphics card.** Every frame is drawn completely, however long that takes. A normal page is done in under a minute, a heavy WebGL page can take an hour or more. It measures and tells you before it starts.
 - Animated GIFs, web workers and live streams run in real time and will jump. It finds them and warns you, but cannot fix them.
 - No pages behind a login, a paywall or a bot check.
 - No music. You can add a sound file of your own.
@@ -45,12 +45,12 @@ More in [limits.md](skills/now-showing/references/limits.md).
 | | |
 |---|---|
 | Browser | Chrome 159.0.8154.112, without a graphics card |
-| Picture | 1080 x 1350 (4:5), 30 frames per second |
+| Picture | 1920 x 1080 (16:9), 30 frames per second |
 | **Frames in total** | **606** |
 | Frames of the website | 456 (75.2 %) |
 | Frames of title cards | 150 (24.8 %) |
 | Cuts | 7 |
-| Capture time | 53 min 8 s, 2 at a time |
+| Capture time | 76 min 6 s, 2 at a time |
 
 > Counted by the script from the frames on disk.
 
@@ -69,9 +69,10 @@ All on one cloud machine with 4 processor cores (Intel Xeon, 2.1 GHz) and 15 GB 
 | [demo site](demo/site) (CSS, canvas, small WebGL picture, video) | 12 s | 1920 x 1080 | 360 | 19 s |
 | demo site | 12 s | 1080 x 1350 | 360 | 21 s |
 | demo site | 12 s | 1080 x 1920 | 360 | 21 s |
-| omnino.cc (full-screen WebGL) | 20.2 s | 1080 x 1350 | 606 | 53 min 8 s |
+| omnino.cc (full-screen 3D) | 20.2 s | 1080 x 1350 | 606 | 53 min 8 s |
+| omnino.cc, the film above | 20.2 s | 1920 x 1080 | 606 | 76 min 6 s, with other work running on the machine |
 
-Cutting and counting add about 15 seconds for the demo site. The contact sheet took 25 seconds for the demo site (12 places) and 8 min 50 s for the part of omnino.cc shown above (26 places). Much of the time for omnino.cc is the way to the late scenes: the page has to be played up to there first.
+Cutting and counting add about 15 seconds for the demo site. The contact sheet took 25 seconds for the demo site (12 places) and 8 min 13 s for the part of omnino.cc shown above (25 places). Much of the time for omnino.cc is the way to the late scenes: the page has to be played up to there first.
 
 ## By hand, without Claude
 

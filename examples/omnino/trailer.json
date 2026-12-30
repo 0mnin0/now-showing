@@ -1,6 +1,6 @@
 {
   "url": "https://www.omnino.cc/?gl=1",
-  "format": "4:5",
+  "format": "16:9",
   "ready": { "wait": 5.5 },
   "hide": ["header > button", "a[hreflang=\"de\"]", "button[aria-label^=\"Open the chat\"]"],
   "scenes": [

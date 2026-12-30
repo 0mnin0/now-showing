@@ -5,14 +5,14 @@
 | Address | https://www.omnino.cc/?gl=1 |
 | Date | 2026-12-30 |
 | Browser | Chrome 159.0.8154.112, without a graphics card |
-| Picture | 1080 x 1350 (4:5), 30 frames per second |
-| Page window | 540 x 675 at 2x |
+| Picture | 1920 x 1080 (16:9), 30 frames per second |
+| Page window | 1920 x 1080 at 1x |
 | Length | 20.2 s |
 | **Frames in total** | **606** |
 | Frames of the website | 456 (75.2 %) |
 | Frames of title cards | 150 (24.8 %) |
 | Cuts | 7 |
-| Capture time | 53 min 8 s, 2 at a time |
+| Capture time | 76 min 6 s, 2 at a time |
 | Sound | none |
 
 ## Scenes from the website
@@ -45,6 +45,6 @@ None.
 
 None.
 
-Film: `trailer.mp4`, SHA-256 `fbb3b023edb6595f719a33007f1ca3cc9f2306621c590097b071091d150729da`. The checksum of every frame is in `proof.json`.
+Film: `trailer.mp4`, SHA-256 `4ef1217db182019ab5ef97abd7e9698ba0a246e185bc7d262b015a65be230d4e`. The checksum of every frame is in `proof.json`.
 
 Counted by the script from the frames on disk.
