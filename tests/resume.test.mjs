@@ -56,7 +56,9 @@ test('stopping a shoot: Chrome goes too, and the next run goes on', async (t) =>
   process.kill(begun.json.pid, 'SIGTERM');
   const { code, json } = await ns(['status', '--out', out, '--wait', '60', '--json']);
   assert.deepEqual([code, json.ok, json.state], [1, false, 'interrupted']);
-  assert.ok(json.done >= 3 && json.done < 60);
+  // Windows ends a process without asking it, so the count in "status" may be a second old. The pictures are what counts.
+  const taken = pictures(join(out, '16x9/frames/one')).length;
+  assert.ok(taken >= 3 && taken < 60 && json.done <= taken, `${taken} on disk, ${json.done} reported`);
   const next = await ns(['shoot', plan, '--local', '--out', out, '--json']);
   assert.equal(next.code, 0, next.stdout);
   assert.ok(next.json.already >= 3 && next.json.taken + next.json.already === 60);
