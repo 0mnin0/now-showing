@@ -1,3 +1,4 @@
+import { createSocket } from 'node:dgram';
 import { connect } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -135,7 +136,7 @@ describe('the door to the network', () => {
   // test only, to a public address, and that address to the test server.
   const PUBLIC = '203.0.113.5';
   const gate = () => createGate({ find: async (host) => { if (host === 'public.test') return [{ address: PUBLIC, family: 4 }]; throw new Error('no such name'); } });
-  const pushy = (secret) => `<title>public</title><h1>Public</h1>
+  const pushy = (secret, udp) => `<title>public</title><h1>Public</h1>
     <script type="speculationrules">{"prefetch":[{"source":"list","urls":["http://127.0.0.1:${secret}/prefetch"],"eagerness":"immediate"}],"prerender":[{"source":"list","urls":["/prerender"],"eagerness":"immediate"}]}</script>
     <img src="http://127.0.0.1:${secret}/image"><img src="http://[::1]:${secret}/image6"><iframe src="http://localhost:${secret}/frame"></iframe><link rel="preconnect" href="http://127.0.0.1:${secret}">
     <script>
@@ -145,14 +146,19 @@ describe('the door to the network', () => {
       const text = "try { new WebSocket('ws://127.0.0.1:${secret}/worker-socket') } catch {} fetch('http://127.0.0.1:${secret}/worker', { mode: 'no-cors' }).catch(() => {})";
       new Worker(URL.createObjectURL(new Blob([text])));
       new SharedWorker('/shared.js');
+      const call = new RTCPeerConnection({ iceServers: [{ urls: 'stun:127.0.0.1:${udp}' }] });
+      call.createDataChannel('x'); call.createOffer().then((offer) => call.setLocalDescription(offer));
     </script>`;
 
-  test('no page, worker, socket or prefetch reaches this computer without --local', async () => {
+  test('no page, worker, socket, call or prefetch reaches this computer without --local', async () => {
     const touched = [];
+    const packets = [];
+    const udp = createSocket('udp4', (message) => packets.push(message.length));
+    await new Promise((resolve) => { udp.bind(0, '127.0.0.1', resolve); });
     const secret = await serve(FIXTURES);
     const inner = await serve(FIXTURES, { routes: {
-      '/': (q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(pushy(secret.port)),
-      '/prerender': (q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(pushy(secret.port)),
+      '/': (q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(pushy(secret.port, udp.address().port)),
+      '/prerender': (q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(pushy(secret.port, udp.address().port)),
       '/shared.js': (q, r) => r.writeHead(200, { 'content-type': 'text/javascript' }).end(`fetch('http://127.0.0.1:${secret.port}/shared', { mode: 'no-cors' }).catch(() => {}); try { new WebSocket('ws://127.0.0.1:${secret.port}/shared-socket') } catch {}`),
     } });
     const dial = (port, address) => { touched.push(address); return connect(address === PUBLIC ? inner.port : port, '127.0.0.1'); };
@@ -167,8 +173,9 @@ describe('the door to the network', () => {
       assert.ok(inner.seen.some((r) => r.path === '/shared.js'), 'the shared worker ran');
       assert.deepEqual(secret.seen.map((r) => r.path), []);
       assert.deepEqual([...new Set(touched)], [PUBLIC]);
+      assert.equal(packets.length, 0, 'no call goes around the door');
       await stage.close();
-    } finally { await guarded.close(); await inner.close(); await secret.close(); }
+    } finally { await guarded.close(); await inner.close(); await secret.close(); udp.close(); }
   });
 
   test('a proxy that the computer needs is used behind the door', async () => {

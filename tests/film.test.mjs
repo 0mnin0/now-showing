@@ -80,6 +80,18 @@ test('the proof holds only for the film that was cut from these pictures', async
   const estimate = await does('shoot', changed, '--local', '--estimate');
   assert.match(estimate.stdout, /nothing left to film/);
   assert.match((await ns(['status', '--out', out])).stdout, /12 of 12 frames, finished/);
+  // An estimate leaves everything as it is, even with a changed card and with --fresh.
+  const card = (text) => writePlan(home, { ...base(), scenes: scenes.slice(0, 1), cards: [{ id: 'word', text, seconds: 0.5, source: 'page' }], order: ['one', 'word'] }, 'card.json');
+  assert.equal((await does('all', card('Low Tide'), '--local')).code, 0);
+  const before = readFileSync(join(out, '16x9/frames/word/scene.json'), 'utf8');
+  assert.match((await does('shoot', card('One moon'), '--local', '--estimate')).stdout, /Only title cards are missing/);
+  assert.match((await does('shoot', card('One moon'), '--local', '--estimate', '--fresh')).stdout, /per frame measured/);
+  assert.equal(readFileSync(join(out, '16x9/frames/word/scene.json'), 'utf8'), before);
+  assert.equal((await does('proof', card('Low Tide'))).code, 0);
+  assert.match((await does('proof', card('One moon'))).stderr, /another version of the plan/);
+  assert.equal((await does('shoot', card('One moon'), '--local', '--json')).json.taken, 15);
+  assert.equal((await does('shoot', changed, '--local', '--estimate', '--background')).code, 2);
+
   const fresh = await does('shoot', changed, '--local', '--fresh', '--json');
   assert.equal(fresh.json.taken, 12);
 

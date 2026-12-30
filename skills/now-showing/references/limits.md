@@ -45,7 +45,7 @@ Two plans of the same format in one output folder replace each other's scenes an
 
 ## Networks
 
-Without `--local`, Chrome reaches the internet only through a filter that the tool starts on your computer. If your network needs a proxy of its own, set `HTTPS_PROXY` (and `HTTP_PROXY`); the filter then uses it. Settings made only in the system or in the browser are not read. Video calls and QUIC connections do not work while filming.
+Without `--local`, Chrome reaches the internet only through a filter that the tool starts on your computer. If your network needs a proxy of its own, set `HTTPS_PROXY` (and `HTTP_PROXY`); the filter then uses it. It must be an `http://` proxy; `NO_PROXY` takes host names and endings, no address ranges. Such a proxy looks up names by itself, so a private name that only the proxy knows is not recognised as private. Settings made only in the system or in the browser are not read. Video calls and QUIC connections do not work while filming.
 
 ## Programs in unusual places
 

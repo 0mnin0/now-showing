@@ -100,7 +100,7 @@ node skills/now-showing/scripts/ns.mjs all demo/trailer.json --local --i-may-fil
 ## Safety and permission
 
 - Film only sites that are yours or that you have permission for. The tool asks once per address and output folder (`--i-may-film-this`), and Claude asks you before setting it.
-- It only looks. It types nothing, sends no form, logs in nowhere, downloads nothing, and grants no camera, microphone or location. It clicks only on elements you have confirmed in the plan, and the proof lists each click.
+- It only looks. It types nothing, sends no form, logs in nowhere, downloads nothing, and grants no camera, microphone or location. It clicks only on elements you have confirmed in the plan, and the proof lists each click. What the page's own scripts do after such a click is up to the page.
 - Cookie banners and chat windows are made invisible, never accepted. The proof lists them.
 - It never leaves for another site. Without `--local`, everything the page asks for goes through a small filter on your computer that refuses private network addresses: redirects, frames, workers and WebSockets included.
 - It uses a fresh, empty browser profile, never yours.

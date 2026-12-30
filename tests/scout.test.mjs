@@ -37,6 +37,19 @@ test('a page that handles the wheel itself', async (t) => {
   assert.ok(json.suggestions.at(-1).start.wheel >= 6);
 });
 
+test('headings get selectors and places that still fit when the page is opened again', async (t) => {
+  // The page scrolls in a box, and a script gives the heading in view a class.
+  const page = `<style>body{margin:0}main{height:100vh;overflow:auto}h2{margin:0;height:1200px}</style><main>${['One', 'Two', 'Three'].map((w) => `<h2>${w}</h2>`).join('')}</main>
+    <script>const all=[...document.querySelectorAll('h2')];const mark=()=>all.forEach((h)=>{const b=h.getBoundingClientRect();h.classList.toggle('in-view',b.top<=1&&b.bottom>1)});document.querySelector('main').addEventListener('scroll',mark);mark()</script>`;
+  const server = await serveFixtures({ routes: { '/box': (q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(page) } });
+  t.after(() => server.close());
+  const { code, json, stdout } = await ns(['scout', `${server.url}/box`, '--local', '--i-may-film-this', '--out', join(scratch(t), 'out'), '--opening', '0.5', '--stops', '3', '--json']);
+  assert.equal(code, 0, stdout);
+  const { headings } = JSON.parse(readFileSync(json.files.report, 'utf8'));
+  assert.deepEqual(headings.map((h) => [h.text, h.top]), [['One', 0], ['Two', 1200], ['Three', 2400]]);
+  assert.ok(headings.every((h, i) => h.selector.endsWith(`h2:nth-of-type(${i + 1})`)), JSON.stringify(headings));
+});
+
 test('pictures and workers the clock cannot reach are reported', async (t) => {
   const { code, json, stderr } = await ns(['scout', `${fixtures.url}/warn.html`, '--local', '--i-may-film-this', '--out', join(scratch(t), 'out'), '--opening', '0.5', '--stops', '3', '--json']);
   assert.equal(code, 0, stderr);

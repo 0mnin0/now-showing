@@ -85,7 +85,7 @@ export async function launchBrowser({ gpu = false, local = false, gate, door: do
   if (!local) {
     door = await openDoor(gate ?? createGate(), doorOptions);
     args.push(`--proxy-server=http://127.0.0.1:${door.port}`, '--proxy-bypass-list=<-loopback>',
-      '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-quic');   // video calls and QUIC would go around it
+      '--webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-quic');   // video calls and QUIC would go around it
   }
   try {
     const browser = await chromium.launch({

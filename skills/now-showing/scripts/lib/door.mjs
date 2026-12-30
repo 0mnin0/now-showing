@@ -1,6 +1,7 @@
 // The one door to the network. Chrome sends everything through this small proxy on this computer:
 // pages, frames, workers, WebSockets, prefetches. It looks a name up once, refuses private
-// addresses, and connects to exactly the address it has checked.
+// addresses, and connects to exactly the address it has checked. Behind a proxy of the network that
+// proxy looks names up again by itself, so there a private name unknown to this computer gets through.
 import { createServer, request as httpRequest } from 'node:http';
 import { connect } from 'node:net';
 import { bare } from './net.mjs';

@@ -50,7 +50,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
   await gate.assert(plan.plan.url);
 
   const statePath = join(folder, 'shoot.json');
-  if (fresh) { out.remove(join(folder, 'frames')); out.remove(statePath); }
+  if (fresh && !estimateOnly) { out.remove(join(folder, 'frames')); out.remove(statePath); }
   const state = out.read(statePath, { date: Date.now(), seconds: 0 });
   const spent = () => state.seconds + (Date.now() - started) / 1000;
 
@@ -58,7 +58,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
   const work = plan.timeline.map((entry) => {
     const key = sceneKey(plan, entry, preview, gpu);
     const home = join(folder, 'frames', entry.id);
-    const current = out.read(join(home, 'scene.json'))?.key === key;
+    const current = !fresh && out.read(join(home, 'scene.json'))?.key === key;
     // An estimate only looks: it neither deletes nor keeps a picture.
     if (!estimateOnly) { if (!current) out.remove(home); out.folder(home); }
     const taken = current ? readLog(out, folder, entry.id) : new Map();
@@ -84,7 +84,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
   };
   report(true);
 
-  const cards = work.filter((job) => job.entry.kind === 'card' && job.missing.length);
+  const cards = estimateOnly ? [] : work.filter((job) => job.entry.kind === 'card' && job.missing.length);
   const scenes = work.filter((job) => job.entry.kind === 'website' && job.missing.length);
   const queue = [...(cards.length ? [{ cards }] : []), ...scenes];
   const lanes = Math.max(1, Math.min(jobs, queue.length));
@@ -248,7 +248,7 @@ export async function shoot(plan, out, { gpu = false, local = false, jobs = 2, p
   try {
     const results = await Promise.allSettled(Array.from({ length: queue.length ? lanes : 0 }, () => lane().catch((error) => { stop = true; throw error; })));
     const failed = results.find((result) => result.status === 'rejected');
-    if (interrupted) throw new NsError('The shoot was stopped.', { next: 'Run the same command again, it continues where it stopped.', exit: 130 });
+    if (interrupted) throw new NsError('The shoot was stopped.', { next: `Run the same command again${fresh ? ' without --fresh' : ''}, it continues where it stopped.`, exit: 130 });
     if (failed) throw failed.reason;
     // "more": this process goes on with cutting, so "status" must not call it finished yet.
     progress.state = estimateOnly ? 'estimated' : more ? 'running' : 'done';

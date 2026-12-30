@@ -71,7 +71,7 @@ ns status --wait 540
 - `--estimate` measures three frames and says how long the shoot will take. Tell the user.
 - **Claude Code ends a foreground command after two minutes, or after at most ten if you set the Bash `timeout` to 600000.** So start anything longer with `--background` (it keeps running by itself and writes `progress.json`) and ask `ns status --wait 540` (with that `timeout`) again and again until it says finished. Do not end your turn while it is running in a cloud session, the machine may be paused.
 - To stop it, use the `kill` command that `--background` printed. If it was interrupted, run the same command again: it continues at the missing frame.
-- If the website itself has changed since, add `--fresh` once. The tool cannot know that by itself.
+- If the website itself has changed since, add `--fresh` once (not again when you continue). The tool cannot know that by itself.
 - `--jobs 2` is the default. More only helps with more processor cores. `--gpu` is faster on a computer with a graphics card, but compare the look with the contact sheet.
 
 ## 4. cut
@@ -80,7 +80,7 @@ ns status --wait 540
 ns cut trailer.json
 ```
 
-Writes `now-showing-out/<format>/trailer.mp4` and `poster.jpg` and checks frame count, length, size and pixel format. `--max-mb 9` keeps it small enough for places with an upload limit. Sound comes only from a file the user has the rights to (`audio` in the plan); the tool brings no music.
+Writes `now-showing-out/<format>/trailer.mp4` and `poster.jpg` and checks frame count, length, size and pixel format. `--max-mb 9` keeps it small enough for places with an upload limit; it encodes the film several times, which can take minutes. Sound comes only from a file the user has the rights to (`audio` in the plan); the tool brings no music.
 
 Look at several frames of the finished film from different scenes. If something is wrong, fix the plan, not the explanation.
 
@@ -88,7 +88,7 @@ Look at several frames of the finished film from different scenes. If something 
 
 ```bash
 ns proof trailer.json
-ns proof --verify --format 16:9
+ns proof --verify --format <format of the film>
 ```
 
 Writes `proof.md` and `proof.json`. The script counts, you do not: never write or correct these files and never state other numbers than the ones in them.

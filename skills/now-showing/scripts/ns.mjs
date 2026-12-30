@@ -208,7 +208,7 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
   };
   const filmLine = (film) => `${show(film.file)}: ${film.width} x ${film.height}, ${film.frames} frames, ${film.seconds.toFixed(1)} s, ${(film.bytes / 1e6).toFixed(1)} MB`;
   const doProof = async () => { const { writeProof } = await import('./lib/proof.mjs'); return writeProof(plan, out); };
-  const proofLine = ({ proof, files }) => `${show(files.markdown)}: ${proof.frames.total} frames, ${proof.frames.website} from the website, ${proof.frames.cards} of title cards, ${count(proof.cuts, 'cut')}${warn(proof.warnings)}`;
+  const proofLine = ({ proof, files }) => `${show(files.markdown)}: ${proof.frames.total} frames, ${proof.frames.website} from the website and ${proof.frames.cards} in title cards, ${count(proof.cuts, 'cut')}${warn(proof.warnings)}`;
 
   if (name === 'cut') { const film = await doCut(false); finish({ film }, filmLine(film)); return; }
   if (name === 'proof') { const result = await doProof(); const { frameFiles, ...short } = result.proof; finish({ files: result.files, proof: short }, proofLine(result)); return; }
@@ -219,6 +219,7 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
   await createGate({ local: flags.local }).assert(plan.plan.url);
   out.open().permit(plan.plan.url, flags['i-may-film-this']);
   const jobs = number(flags, 'jobs', 2, 1, 16, true);
+  if (flags.estimate && flags.background) throw new NsError('--estimate and --background do not go together.', { next: 'Run the estimate by itself, it films only three frames.', exit: EXIT.usage });
   if (name === 'all') cutOptions();
   const { run } = await import('./lib/ffmpeg.mjs');
   if (name !== 'shoot') await Promise.all(['ffmpeg', 'ffprobe'].map((program) => run(program, ['-version'])));    // better now than after an hour of filming
@@ -233,7 +234,7 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
     // Until the child writes its own progress, "status" must not show the one from last time.
     out.json(join(formatFolder(plan, preview), 'progress.json'), { state: 'running', pid: child.pid, what: name, step: 'starting', done: 0, total: 0, scene: null, secondsLeft: null, updatedAt: new Date().toISOString() });
     child.unref();
-    finish({ pid: child.pid, log, progress: join(folder, 'progress.json') }, `Filming in the background (process ${child.pid}).\nProgress: node "${show(fileURLToPath(import.meta.url))}" status${flags.out ? ` --out "${flags.out}"` : ''}\nLog: ${show(log)}\nTo stop it: ${process.platform === 'win32' ? `taskkill /T /F /PID ${child.pid}` : `kill ${child.pid}`}. The same command goes on from there.`);
+    finish({ pid: child.pid, log, progress: join(folder, 'progress.json') }, `Filming in the background (process ${child.pid}).\nProgress: node "${show(fileURLToPath(import.meta.url))}" status${flags.out ? ` --out "${flags.out}"` : ''}\nLog: ${show(log)}\nTo stop it: ${process.platform === 'win32' ? `taskkill /T /F /PID ${child.pid}` : `kill ${child.pid}`}. The same command${flags.fresh ? ' without --fresh' : ''} goes on from there.`);
     return;
   }
 
@@ -241,7 +242,7 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
   const result = await shoot(plan, out, { gpu: flags.gpu, local: flags.local, jobs, preview, estimateOnly: flags.estimate, fresh: flags.fresh, more: name !== 'shoot', what: name, say });
   if (flags.estimate) {
     finish(result, result.perFrame ? `${result.perFrame.toFixed(2)} s per frame measured. The shoot will take about ${readable(result.secondsLeft)}, ${jobs} at a time.${warn(result.warnings)}`
-      : `All ${result.total} pictures are already there, there is nothing left to film.`);
+      : result.already < result.total ? 'Only title cards are missing, that takes a few seconds.' : `All ${result.total} pictures are already there, there is nothing left to film.`);
     return;
   }
   const taken = `${pictures(result.taken)} taken in ${readable(result.seconds)}${result.already ? `, ${result.already} were already there` : ''}.${warn(result.warnings)}`;
