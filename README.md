@@ -14,7 +14,7 @@ npx skills add 0mnin0/now-showing
 
 Then say to Claude Code:
 
-> Make a 20 second trailer of https://my-site.com
+> Make a 20 second trailer of my website, https://example.com
 
 Claude checks what is installed, asks whether you may film the site, and shows you a plan before anything is recorded. You need Node 20 or newer, Chrome or Chromium, and ffmpeg.
 
@@ -80,7 +80,7 @@ Cutting and counting add about 15 seconds for the demo site. The contact sheet t
 cd skills/now-showing/scripts
 npm install
 node ns.mjs doctor
-node ns.mjs scout https://my-site.com --i-may-film-this
+node ns.mjs scout https://example.com --i-may-film-this
 ```
 
 Then write a `trailer.json` ([all fields](skills/now-showing/references/shot-list.md)) and run `check`, `preview`, `shoot`, `cut` and `proof`, or `all`. `node ns.mjs --help` explains the rest.
