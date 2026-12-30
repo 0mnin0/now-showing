@@ -2,9 +2,9 @@
 
 **Your website, filmed as its own trailer.** A skill for Claude Code that finds the scenes on a live page, films them frame by frame, and proves with numbers how much of the film is really your site.
 
-[![A frame from the trailer of omnino.cc](examples/omnino/poster.jpg)](examples/omnino/trailer.mp4)
+<a href="examples/omnino/trailer.mp4"><img src="examples/omnino/poster.jpg" width="430" alt="A frame from the trailer of omnino.cc: a snake surfaces at night, the name OMNINO glows on the horizon"></a>
 
-*Click the picture for the film: POSTERLINE*
+*Click the picture for the film: 20.2 seconds of [omnino.cc](https://omnino.cc), 606 frames, 456 of them straight from the live website, filmed by this tool without a graphics card.*
 
 ## Start
 
@@ -32,7 +32,7 @@ More in [limits.md](skills/now-showing/references/limits.md).
 
 **1. scout** walks through the page and draws a contact sheet: where something moves, where it looks like something, which cookie banner is in the way.
 
-![Contact sheet of omnino.cc](examples/omnino/contact-sheet.jpg)
+![Contact sheet of the first part of omnino.cc](examples/omnino/contact-sheet.jpg)
 
 **2. plan.** Claude looks at the sheet, picks scenes and writes title cards of at most six words, using only text from your page or from you. You see the plan and say yes or no. ([This is the plan of the film above.](examples/omnino/trailer.json))
 
@@ -42,7 +42,15 @@ More in [limits.md](skills/now-showing/references/limits.md).
 
 **5. proof** counts. This is from the [proof of the film above](examples/omnino/proof.md):
 
-PROOFTABLE
+| | |
+|---|---|
+| Browser | Chrome 159.0.8154.112, without a graphics card |
+| Picture | 1080 x 1350 (4:5), 30 frames per second |
+| **Frames in total** | **606** |
+| Frames of the website | 456 (75.2 %) |
+| Frames of title cards | 150 (24.8 %) |
+| Cuts | 7 |
+| Capture time | 53 min 8 s, 2 at a time |
 
 > Counted by the script from the frames on disk.
 
@@ -56,7 +64,14 @@ A normal screen recording takes pictures while the page runs, and if the compute
 
 All on one cloud machine with 4 processor cores (Intel Xeon, 2.1 GHz) and 15 GB of memory, **without a graphics card**, two scenes at a time.
 
-TIMETABLE
+| Page | Film | Size | Frames | Capture time |
+|---|---|---|---|---|
+| [demo site](demo/site) (CSS, canvas, small WebGL picture, video) | 12 s | 1920 x 1080 | 360 | 19 s |
+| demo site | 12 s | 1080 x 1350 | 360 | 21 s |
+| demo site | 12 s | 1080 x 1920 | 360 | 21 s |
+| omnino.cc (full-screen WebGL) | 20.2 s | 1080 x 1350 | 606 | 53 min 8 s |
+
+Cutting and counting add about 15 seconds for the demo site. The contact sheet took 25 seconds for the demo site (12 places) and 8 min 50 s for the part of omnino.cc shown above (26 places). Much of the time for omnino.cc is the way to the late scenes: the page has to be played up to there first.
 
 ## By hand, without Claude
 
