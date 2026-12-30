@@ -1,10 +1,12 @@
+import { connect } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serve } from '../demo/serve.mjs';
 import { launchBrowser } from '../skills/now-showing/scripts/lib/browser.mjs';
-import { isPrivateIp } from '../skills/now-showing/scripts/lib/net.mjs';
+import { openDoor, upstreamFor } from '../skills/now-showing/scripts/lib/door.mjs';
+import { createGate, isPrivateIp } from '../skills/now-showing/scripts/lib/net.mjs';
 import { Output } from '../skills/now-showing/scripts/lib/out.mjs';
 import { openStage } from '../skills/now-showing/scripts/lib/stage.mjs';
 import { FIXTURES, ns, scratch, serveFixtures, writePlan } from './helpers.mjs';
@@ -18,11 +20,12 @@ before(async () => {
     foreign: foreign.url,
     routes: {
       '/to-foreign': redirect(`${foreign.url}/landing`), '/to-private': redirect('http://10.1.2.3/secret'),
+      '/wrapped': page('<title>x</title><div id=wrap style="display:grid;width:300px;height:200px"><form><button style="width:300px;height:200px">Send</button></form></div>'),
       '/second': page('<h1>Second page</h1>'), '/favicon.ico': page(''),
       '/embeds-foreign-post': page(`<form id=f method=post action="${foreign.url}/post" target=i></form><iframe name=i></iframe><script>setTimeout(()=>f.submit(),50)</script>`),
     },
   });
-  browser = await launchBrowser();
+  browser = await launchBrowser({ local: true });
 });
 after(async () => { await browser?.close(); await server?.close(); await foreign?.close(); });
 
@@ -89,6 +92,17 @@ describe('clicks', () => {
       assert.equal(code, 4, stderr);
       assert.match(stderr, /cannot be clicked/);
     }
+    // The named element is only a wrapper; under the pointer lies the button of a form.
+    const { code, stderr } = await ns(['shoot', writePlan(home, { ...click('#wrap'), url: `${server.url}/wrapped` }), '--local', '--i-may-film-this', '--out', join(home, 'out')]);
+    assert.equal(code, 4, stderr);
+    assert.match(stderr, /would submit or empty a form/);
+  });
+  test('a click without a moment happens in a short scene too', async (t) => {
+    const home = scratch(t);
+    const short = plan({ scenes: [{ id: 'one', seconds: 0.4, move: { type: 'click', element: '#plain', confirmed: true } }] });
+    const { code, json, stdout } = await ns(['all', writePlan(home, short), '--local', '--i-may-film-this', '--out', join(home, 'out'), '--json']);
+    assert.equal(code, 0, stdout);
+    assert.deepEqual(json.proof.clicks, [{ scene: 'one', element: '#plain', at: 0.2 }]);
   });
 });
 
@@ -116,6 +130,70 @@ describe('addresses', () => {
   });
 });
 
+describe('the door to the network', () => {
+  // A page on a public address that tries everything to reach this computer. Its name leads, in this
+  // test only, to a public address, and that address to the test server.
+  const PUBLIC = '203.0.113.5';
+  const gate = () => createGate({ find: async (host) => { if (host === 'public.test') return [{ address: PUBLIC, family: 4 }]; throw new Error('no such name'); } });
+  const pushy = (secret) => `<title>public</title><h1>Public</h1>
+    <script type="speculationrules">{"prefetch":[{"source":"list","urls":["http://127.0.0.1:${secret}/prefetch"],"eagerness":"immediate"}],"prerender":[{"source":"list","urls":["/prerender"],"eagerness":"immediate"}]}</script>
+    <img src="http://127.0.0.1:${secret}/image"><img src="http://[::1]:${secret}/image6"><iframe src="http://localhost:${secret}/frame"></iframe><link rel="preconnect" href="http://127.0.0.1:${secret}">
+    <script>
+      window.ended = 0;
+      const socket = (url) => { const s = new WebSocket(url); s.onerror = s.onclose = () => { ended++; }; };
+      socket('ws://127.0.0.1:${secret}/socket'); socket('ws://localhost:${secret}/socket-name');
+      const text = "try { new WebSocket('ws://127.0.0.1:${secret}/worker-socket') } catch {} fetch('http://127.0.0.1:${secret}/worker', { mode: 'no-cors' }).catch(() => {})";
+      new Worker(URL.createObjectURL(new Blob([text])));
+      new SharedWorker('/shared.js');
+    </script>`;
+
+  test('no page, worker, socket or prefetch reaches this computer without --local', async () => {
+    const touched = [];
+    const secret = await serve(FIXTURES);
+    const inner = await serve(FIXTURES, { routes: {
+      '/': (q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(pushy(secret.port)),
+      '/prerender': (q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(pushy(secret.port)),
+      '/shared.js': (q, r) => r.writeHead(200, { 'content-type': 'text/javascript' }).end(`fetch('http://127.0.0.1:${secret.port}/shared', { mode: 'no-cors' }).catch(() => {}); try { new WebSocket('ws://127.0.0.1:${secret.port}/shared-socket') } catch {}`),
+    } });
+    const dial = (port, address) => { touched.push(address); return connect(address === PUBLIC ? inner.port : port, '127.0.0.1'); };
+    const closed = gate();
+    const guarded = await launchBrowser({ gate: closed, door: { dial, env: {} } });
+    try {
+      const stage = await openStage(guarded, { url: 'http://public.test/', width: 400, height: 300, gate: closed });
+      assert.equal(await stage.page.textContent('h1'), 'Public', 'the page itself arrives through the door');
+      await stage.run(500);
+      await stage.page.waitForFunction(() => window.ended >= 2, null, { polling: 100, timeout: 20000 });
+      await new Promise((resolve) => { setTimeout(resolve, 1500); });
+      assert.ok(inner.seen.some((r) => r.path === '/shared.js'), 'the shared worker ran');
+      assert.deepEqual(secret.seen.map((r) => r.path), []);
+      assert.deepEqual([...new Set(touched)], [PUBLIC]);
+      await stage.close();
+    } finally { await guarded.close(); await inner.close(); await secret.close(); }
+  });
+
+  test('a proxy that the computer needs is used behind the door', async () => {
+    const seen = [];
+    const outer = await openDoor(gate(), { env: {}, dial: (port, address) => { seen.push(address); return connect(server.port, '127.0.0.1'); } });
+    const env = { HTTP_PROXY: `http://me:word@127.0.0.1:${outer.port}`, HTTPS_PROXY: `127.0.0.1:${outer.port}`, NO_PROXY: 'example.org, .corp' };
+    assert.equal(upstreamFor('public.test', true, env).port, outer.port);
+    assert.match(upstreamFor('public.test', false, env).headers['proxy-authorization'], /^Basic /);
+    assert.equal(upstreamFor('www.example.org', true, env), null);
+    assert.equal(upstreamFor('git.corp', true, env), null);
+    const inside = await openDoor(gate(), { env });
+    const answer = (text) => new Promise((resolve, reject) => {
+      const socket = connect(inside.port, '127.0.0.1', () => socket.write(text)); let all = '';
+      socket.on('data', (data) => { all += data; if (all.includes('Connection established') && !all.includes('Second')) socket.write('GET /second HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n'); });
+      socket.on('close', () => resolve(all)); socket.on('error', reject);
+    });
+    try {
+      assert.match(await answer('GET http://public.test/second HTTP/1.1\r\nhost: public.test\r\nconnection: close\r\n\r\n'), /Second page/);
+      assert.match(await answer('CONNECT public.test:443 HTTP/1.1\r\nhost: public.test:443\r\n\r\n'), /200 Connection established[^]*Second page/);
+      assert.match(await answer('CONNECT 127.0.0.1:443 HTTP/1.1\r\nhost: x\r\n\r\n'), /^HTTP\/1.1 403/);
+      assert.deepEqual([...new Set(seen)], [PUBLIC]);
+    } finally { inside.close(); outer.close(); }
+  });
+});
+
 describe('the output folder', () => {
   test('a folder with other files in it is not touched', async (t) => {
     const home = scratch(t); const out = join(home, 'mine');
@@ -123,6 +201,7 @@ describe('the output folder', () => {
     const { code, stderr } = await ns(['shoot', writePlan(home, plan()), '--local', '--i-may-film-this', '--out', out]);
     assert.equal(code, 4);
     assert.match(stderr, /other files/);
+    assert.match((await ns(['shoot', writePlan(home, plan()), '--local', '--i-may-film-this', '--out', join(out, 'letter.txt')])).stderr, /is a file, not a folder/);
     assert.equal(readFileSync(join(out, 'letter.txt'), 'utf8'), 'important');
     assert.ok(!existsSync(join(out, '.now-showing')));
   });
@@ -130,5 +209,14 @@ describe('the output folder', () => {
     const out = new Output(join(scratch(t), 'out')).open();
     for (const path of ['../x', 'a/../../x', '/etc/x']) assert.throws(() => out.write(path, 'x'), /outside/);
     assert.throws(() => out.remove('.'), /whole output folder/);
+  });
+  test('a link inside it does not lead out, even when its target does not exist yet', (t) => {
+    const home = scratch(t);
+    const out = new Output(join(home, 'out')).open();
+    symlinkSync(join(home, 'elsewhere'), join(out.root, 'link'), 'junction');
+    assert.throws(() => out.write('link/x', 'x'), /leads out/);
+    mkdirSync(join(home, 'elsewhere'));
+    assert.throws(() => out.write('link/x', 'x'), /leads out/);
+    assert.throws(() => out.remove('link/x'), /leads out/);
   });
 });

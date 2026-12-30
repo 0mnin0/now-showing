@@ -29,12 +29,12 @@ export function isPrivateIp(address) {
   return privateRanges.check(address, 'ipv6');
 }
 
-const bare = (host) => host.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+export const bare = (host) => host.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
 const isLocalName = (host) => host === 'localhost' || /\.(localhost|local|internal|lan|home|home\.arpa)$/.test(host);
 
 export function parseAddress(text) {
   let url;
-  try { url = new URL(text); } catch {
+  try { if (!/^[a-z][a-z0-9+.-]*:\/\/|^(file|data|about|javascript|blob):/i.test(text)) throw new Error('no scheme'); url = new URL(text); } catch {
     throw new NsError(`"${text}" is not a complete web address.`, {
       next: 'Write it out with http:// or https://, for example https://example.com', exit: EXIT.usage,
     });
@@ -52,28 +52,30 @@ export function parseAddress(text) {
   return url;
 }
 
-export function createGate({ local = false } = {}) {
+export function createGate({ local = false, find = (host) => lookup(host, { all: true }) } = {}) {
   const verdicts = new Map();
   const judge = async (host) => {
-    if (local) return 'public';
-    if (isLocalName(host) || isPrivateIp(host)) return 'private';
-    if (isIP(host)) return 'public';
+    if (local) return { verdict: 'public' };
+    if (isLocalName(host) || isPrivateIp(host)) return { verdict: 'private' };
+    if (isIP(host)) return { verdict: 'public', address: host };
     try {
-      const found = await lookup(host, { all: true });
-      return found.some((entry) => isPrivateIp(entry.address)) ? 'private' : 'public';
+      const found = await find(host);
+      if (found.some((entry) => isPrivateIp(entry.address))) return { verdict: 'private' };
+      return { verdict: 'public', address: (found.find((entry) => entry.family === 4) ?? found[0]).address };
     } catch {
-      return 'unknown';   // no such name here; behind a proxy the proxy may still know it
+      return { verdict: 'unknown' };   // no such name here; behind a proxy the proxy may still know it
     }
   };
-  const verdict = (host) => {
+  // Every name is looked up once and keeps that answer for the whole run.
+  const look = (host) => {
     const key = bare(host);
     if (!verdicts.has(key)) verdicts.set(key, judge(key));
     return verdicts.get(key);
   };
   return {
     local,
-    verdict,
-    async allows(url) { return (await verdict(new URL(url).hostname)) !== 'private'; },
+    look,
+    async allows(url) { return (await look(new URL(url).hostname)).verdict !== 'private'; },
     async assert(url) {
       if (await this.allows(url)) return;
       throw new NsError(`${new URL(url).host} is on this computer or in a private network.`, {

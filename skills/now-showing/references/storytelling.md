@@ -9,14 +9,14 @@ A simple pattern that works for most sites. Start with it, leave it when the sit
 | 3. Three to five scenes | 1.5 to 4 s each | Change between wide (a whole section) and close (one detail). A card between them only where it opens something new. |
 | 4. End | 2 to 3 s | A calm picture or a card with name and address. |
 
-20 seconds are about seven to nine parts. A cut every 1.5 to 4 seconds. A scene in which nothing moves can hardly be too short.
+20 seconds are about seven to nine parts. A cut every 1.5 to 4 seconds. Before the end, a scene in which nothing moves can hardly be too short.
 
 ## Choosing scenes
 
 - Look at the contact sheet first, read the numbers second. High `motion` or `arriving` promises movement, high `detail` promises something to see, but neither knows what is beautiful.
 - Vary: not two scenes with the same layout or the same colour in a row, not two glides in the same direction after each other.
 - Things that fade in on arrival are the best movement a normal page has. Start a little before the section and leave out `start.wait`.
-- A section without its own movement gets a `glide` or a `push`, never a `hold`.
+- A section without its own movement gets a `glide` or a `push`, not a `hold`. Only the last picture of the film may stand still.
 - Text in the picture must be readable: at least one second for a heading, longer for a sentence.
 - Take scenes in the order of the page unless there is a reason not to. The viewer should recognise the page later.
 - If an element cuts through the picture at the edge, move the start by a few pixels.

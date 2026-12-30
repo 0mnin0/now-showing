@@ -14,7 +14,8 @@ test('missing ffmpeg: the command for this system is named', async (t) => {
   const home = scratch(t);
   const { code, stderr } = await ns(['preview', writePlan(home, plan()), '--local', '--i-may-film-this', '--out', join(home, 'out')], { env: { FFMPEG_PATH: join(home, 'no-ffmpeg') } });
   assert.equal(code, 3);
-  assert.match(stderr, /ffmpeg was not found/);
+  assert.match(stderr, /FFMPEG_PATH points to .*no-ffmpeg/);
+  assert.match(missingFfmpeg('ffmpeg').message, /ffmpeg was not found/);
   assert.match(missingFfmpeg('ffmpeg', 'win32').next, /winget install/);
   assert.match(missingFfmpeg('ffmpeg', 'darwin').next, /brew install ffmpeg/);
   assert.match(missingFfmpeg('ffmpeg', 'linux').next, /apt-get install -y ffmpeg/);
@@ -49,11 +50,13 @@ test('a broken plan: line and field are named', async (t) => {
     /scenes\[1\]\.id: "one" is used twice/, /scenes\[1\]\.move: glide needs either/, /scenes\[1\]\.colour: is not a known field/,
     /cards\[0\]\.text: has 7 words, at most 6/, /order\[1\]: names "nobody"/,
   ]) assert.match(wrong, expected);
+  assert.match(await say(JSON.stringify({ ...plan(), scale: 1.7 }, null, 1)), /line \d+, scale: 1\.7 does not divide 1920 x 1080[^]*Use one of 1, 1\.2/);
+  assert.match(await say(JSON.stringify({ ...plan(), audio: { file: 'song.wav' } }, null, 1)), /audio\.file: there is no sound file/);
   assert.match((await ns(['check', join(home, 'nothing.json')])).stderr, /There is no plan/);
 });
 
 test('wrong use of the command line', async () => {
-  for (const [args, text] of [[['fly'], /There is no command/], [['check'], /needs the path/], [['cut', 'x.json', '--gpu'], /does nothing/], [['check', '--wrong'], /Unknown option/], [['shoot', 'a', 'b'], /too many/]]) {
+  for (const [args, text] of [[['fly'], /There is no command/], [['check'], /needs the path/], [['cut', 'x.json', '--gpu'], /does nothing/], [['check', '--wrong'], /Unknown option/], [['shoot', 'a', 'b'], /too many/], [['scout', 'localhost:4173'], /not a complete web address[^]*http:\/\//]]) {
     const { code, stderr } = await ns(args);
     assert.equal(code, 2, stderr);
     assert.match(stderr, text);
@@ -73,5 +76,7 @@ test('a card may only say what is on the page', () => {
   assert.ok(isOnPage({ text: 'Set once a month' }, ['S', 'et', ' once', ' a m', 'onth'], 'https://example.com'), 'a heading cut into letters');
   assert.ok(!card('The best clocks'));
   assert.ok(!card('lock'), 'part of a word is not a word');
+  assert.ok(!card('locks that follow'), 'nor at the edge of several words');
+  assert.ok(!card('three clocks on'));
   assert.ok(!card('Three clocks', 'other.com'));
 });

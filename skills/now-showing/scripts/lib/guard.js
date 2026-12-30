@@ -8,6 +8,7 @@
   window.open = () => null;
   window.print = () => {};
   const site = (host) => host.replace(/^www\./, '');
+  window.__nsStopped = [];
   const vet = (event) => {
     const link = event.composedPath().find((node) => node instanceof Element && node.matches('a[href],area[href]'));
     if (!link) return;
@@ -15,7 +16,7 @@
     const web = target.protocol === 'http:' || target.protocol === 'https:';
     const elsewhere = !web || site(target.host) !== site(location.host);
     const newWindow = link.target && !['_self', '_top', '_parent'].includes(link.target);
-    if (elsewhere || newWindow || link.hasAttribute('download')) event.preventDefault();
+    if (elsewhere || newWindow || link.hasAttribute('download')) { event.preventDefault(); window.__nsStopped.push(link.href.slice(0, 300)); }
   };
   window.addEventListener('click', vet, true);
   window.addEventListener('auxclick', stop, true);

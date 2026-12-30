@@ -44,14 +44,16 @@ export async function goToStart(stage, start = {}) {
   await stage.run((start.wait ?? 0) * 1000);
 }
 
+// Events fall on the frame that contains their moment, at the latest on the last one.
+export const frameAt = (at, { frames, seconds }) => Math.min(frames - 1, Math.round((at * frames) / seconds));
+export const clickAt = ({ move, seconds }) => move.at ?? Math.min(0.5, seconds / 2);
+
 // Returns { before(k), clip(k) }: what to do before frame k, and which part of the page to show.
 export async function directMove(stage, entry) {
   const { move, frames, seconds } = entry;
   const { width, height } = stage.size;
-  const fps = frames / seconds;
   const share = (k) => (frames > 1 ? k / (frames - 1) : 1);
-  // Events fall on the frame that contains their moment.
-  const due = (at, k) => Math.round(at * fps) === k;
+  const due = (at, k) => frameAt(at, entry) === k;
   const plain = { before: async () => {}, clip: () => null };
 
   switch (move.type) {
@@ -91,7 +93,7 @@ export async function directMove(stage, entry) {
     case 'pointer': return {
       ...plain,
       before: async (k) => {
-        const t = k / fps;
+        const t = (k * seconds) / frames;
         const { path } = move;
         const next = path.findIndex((point) => point.at > t);
         let point = path[path.length - 1];
@@ -107,7 +109,7 @@ export async function directMove(stage, entry) {
 
     case 'click': return {
       ...plain,
-      before: async (k) => { if (due(move.at ?? 0.5, k)) await click(stage, move.element); },
+      before: async (k) => { if (due(clickAt(entry), k)) await click(stage, move.element); },
     };
 
     default: throw new NsError(`Unknown move "${move.type}".`, { exit: EXIT.usage });
@@ -119,14 +121,21 @@ async function click(stage, selector) {
   const x = box.x + box.width / 2; const y = box.y + box.height / 2;
   const obstacle = await stage.inMain(({ s, px, py }) => {
     const element = document.querySelector(s);
-    const control = element.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"]');
-    const button = element.closest('button,input');
-    if (control) return 'it is a form field';
-    if (button && button.form && button.type !== 'button') return 'it would submit a form';
-    if (element.closest('a[download]')) return 'it starts a download';
     if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return 'it is outside the picture at that moment';
-    const top = document.elementFromPoint(px, py);
+    let top = document.elementFromPoint(px, py);
     if (!top || !(element.contains(top) || top.contains(element))) return 'something else lies on top of it';
+    while (top.shadowRoot?.elementFromPoint(px, py) && top.shadowRoot.elementFromPoint(px, py) !== top) top = top.shadowRoot.elementFromPoint(px, py);
+    // The named element may be a wrapper: what counts is what lies under the pointer.
+    for (const start of [element, top]) {
+      for (let node = start; node; node = node.parentElement ?? node.getRootNode().host) {
+        const control = node.localName === 'label' ? node.control : node;
+        if (!control) continue;
+        if (control.matches('iframe,frame,object,embed')) return 'it lies in a frame of its own';
+        if (control.matches('button,input[type="submit"],input[type="image"],input[type="reset"]') && control.form && control.type !== 'button') return 'it would submit or empty a form';
+        if (control.matches('input:not([type="button"]),textarea,select') || control.isContentEditable) return 'it is a form field';
+        if (control.matches('a[download]')) return 'it starts a download';
+      }
+    }
     return null;
   }, { s: selector, px: x, py: y });
   if (obstacle) {

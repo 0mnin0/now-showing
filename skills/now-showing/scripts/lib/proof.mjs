@@ -1,10 +1,11 @@
 // Counts what is in the film. Everything here comes from the files on disk, nothing from a description.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { digestOf } from './cut.mjs';
 import { NsError, EXIT } from './errors.mjs';
 import { probe } from './ffmpeg.mjs';
 import { sha256, sha256File } from './out.mjs';
-import { assertComplete, readLog } from './shoot.mjs';
+import { assertComplete, readLog, sceneWarnings } from './shoot.mjs';
 import { VERSION } from './version.mjs';
 
 export const STATEMENT = 'Counted by the script from the frames on disk.';
@@ -15,7 +16,7 @@ export async function writeProof(plan, out) {
   const frames = files.map(({ file, id, kind }, i) => ({ n: i + 1, kind, scene: id, file, sha256: sha256File(out.path(folder, file)) }));
   const changed = frames.filter((frame) => logs.get(frame.scene).get(frame.file) !== frame.sha256);
   if (changed.length) {
-    throw new NsError(`${changed.length} pictures are not the ones the camera took (first: ${changed[0].file}).`, {
+    throw new NsError(`${changed.length} ${changed.length === 1 ? 'picture is not one' : 'pictures are not the ones'} the camera took (first: ${changed[0].file}).`, {
       next: `Delete the folder of that scene ("${changed[0].scene}") in "${out.path(folder, 'frames')}" and run "shoot" again.`,
     });
   }
@@ -24,6 +25,11 @@ export async function writeProof(plan, out) {
   const video = await probe(film);
   if (video.frames !== frames.length) {
     throw new NsError(`The film has ${video.frames} pictures, but ${frames.length} are on disk.`, { next: 'Run "cut" again, then "proof".' });
+  }
+  const cut = out.read(join(folder, 'cut.json'), {});
+  const filmSum = sha256File(film);
+  if (cut.film !== filmSum || cut.frames !== digestOf(frames.map((frame) => frame.sha256))) {
+    throw new NsError(cut.film === filmSum ? 'The film was cut from other pictures, or in another order.' : 'The film is not the one that "cut" made.', { next: 'Run "cut" again, then "proof".' });
   }
   const state = out.read(join(folder, 'shoot.json'), {});
   const scenes = plan.timeline.map((entry) => ({ entry, record: out.read(join(folder, 'frames', entry.id, 'scene.json'), {}) }));
@@ -45,8 +51,8 @@ export async function writeProof(plan, out) {
     cards: scenes.filter(({ entry }) => entry.kind === 'card').map(({ entry }) => ({ id: entry.id, text: entry.text, ...(entry.small && { small: entry.small }), source: entry.source, frames: entry.frames })),
     hidden: plan.hide.map((selector) => ({ selector, elements: Math.max(0, ...filmed.map(({ record }) => record.hidden?.find((h) => h.selector === selector)?.found ?? 0)) })),
     clicks: filmed.flatMap(({ record }) => record.clicks ?? []),
-    warnings: filmed.flatMap(({ entry, record }) => (record.warnings ?? []).map((text) => ({ scene: entry.id, text }))),
-    video: { file: 'trailer.mp4', sha256: sha256File(film), frames: video.frames, seconds: Number(video.seconds.toFixed(3)), bytes: video.bytes, sound: video.audio },
+    warnings: sceneWarnings(plan, out, folder),
+    video: { file: 'trailer.mp4', sha256: filmSum, frames: video.frames, seconds: Number(video.seconds.toFixed(3)), bytes: video.bytes, sound: video.audio },
     frameFiles: frames,
   };
   out.json(join(folder, 'proof.json'), proof);
@@ -100,7 +106,7 @@ ${list(proof.clicks.map((c) => `\`${cell(c.element)}\` in scene ${c.scene}, afte
 
 ## Warnings
 
-${list(proof.warnings.map((w) => `Scene ${w.scene}: ${cell(w.text)}`), 'None.')}
+${list(proof.warnings.map((w) => `${w.scene ? `Scene ${w.scene}: ` : ''}${cell(w.text)}`), 'None.')}
 
 Film: \`${proof.video.file}\`, SHA-256 \`${proof.video.sha256}\`. The checksum of every frame is in \`proof.json\`.
 
@@ -114,7 +120,7 @@ export async function verifyProof(file, { videoOnly = false } = {}) {
   try { proof = JSON.parse(readFileSync(file, 'utf8')); } catch (error) {
     throw new NsError(`The proof "${file}" cannot be read (${error.code ?? 'not valid JSON'}).`, { next: 'Give the path to a proof.json, or run "proof" first.', exit: EXIT.usage });
   }
-  if (proof.tool !== 'now-showing' || !Array.isArray(proof.frameFiles) || !proof.video || !proof.frames) throw new NsError(`"${file}" is not a proof written by now-showing.`, { exit: EXIT.usage });
+  if (proof.tool !== 'now-showing' || !Array.isArray(proof.frameFiles) || !proof.video || !proof.frames) throw new NsError(`"${file}" is not a proof written by now-showing.`, { next: 'Give the path to a proof.json that "proof" wrote.', exit: EXIT.usage });
   const home = dirname(resolve(file));
   const inside = (name) => {
     const full = resolve(home, String(name));
@@ -143,6 +149,9 @@ export async function verifyProof(file, { videoOnly = false } = {}) {
       checked++;
     }
   }
+  // People read and share proof.md, so it must say the same.
+  const readable = join(home, 'proof.md');
+  if (existsSync(readable) && readFileSync(readable, 'utf8').replaceAll('\r\n', '\n') !== toMarkdown(proof)) problems.push('proof.md does not say what proof.json says');
   const film = inside(proof.video.file);
   if (!existsSync(film)) problems.push(`the film is missing (${proof.video.file})`);
   else {

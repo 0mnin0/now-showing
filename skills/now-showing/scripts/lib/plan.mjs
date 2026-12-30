@@ -1,5 +1,5 @@
 // Reads trailer.json, says exactly what is wrong with it and where, and turns it into a timeline.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { NsError, EXIT } from './errors.mjs';
 import { parseAddress } from './net.mjs';
@@ -168,7 +168,7 @@ export function validatePlan(plan, lines = new Map()) {
         if (k && point?.at <= move.path[k - 1]?.at) say(errors, `${at}.move.path[${k}].at`, 'must be later than the point before');
       });
     }
-    const late = [move.type === 'wheel' && Array.isArray(move.at) ? Math.max(...move.at) : null, move.type === 'click' ? move.at : null].filter(Number.isFinite);
+    const late = [move.type === 'wheel' && Array.isArray(move.at) && move.at.length ? Math.max(...move.at) : null, move.type === 'click' ? move.at : null].filter(Number.isFinite);
     if (late.some((t) => t >= scene.seconds)) say(errors, `${at}.move.at`, `lies after the end of the scene (${scene.seconds} s)`);
     if (scene.seconds > 4) say(warnings, `${at}.seconds`, `${scene.seconds} seconds without a cut is long, 1.5 to 4 works better`);
   });
@@ -208,7 +208,20 @@ export function loadPlan(file, { format } = {}) {
   if (format !== undefined && !Object.hasOwn(FORMATS, format)) {
     throw new NsError(`"${format}" is not a format.`, { next: `Use one of ${Object.keys(FORMATS).join(', ')}.`, exit: EXIT.usage });
   }
-  return { ...prepare({ ...plan, ...(format && { format }) }), warnings, folder: dirname(resolve(file)), file: resolve(file) };
+  const ready = prepare({ ...plan, ...(format && { format }) });
+  const folder = dirname(resolve(file));
+  const wrong = (field, message, next) => { throw new NsError(`The plan has a mistake:\n  line ${lines.get(field) ?? '?'}, ${field}: ${message}`, { next, exit: EXIT.usage }); };
+  if (ready.view.width * ready.scale !== ready.width || ready.view.height * ready.scale !== ready.height) {
+    const fits = [1, 1.2, 1.25, 1.5, 2, 2.5, 3].filter((s) => Number.isInteger(ready.width / s) && Number.isInteger(ready.height / s));
+    wrong('scale', `${ready.scale} does not divide ${ready.width} x ${ready.height} into whole pixels`, `Use one of ${fits.join(', ')} for ${ready.format}.`);
+  }
+  if (plan.audio) {
+    const sound = resolve(folder, plan.audio.file);
+    let there = false;
+    try { there = statSync(sound).isFile(); } catch { /* not there */ }
+    if (!there) wrong('audio.file', `there is no sound file at "${sound}"`, 'Correct the path. It is read relative to the folder of trailer.json.');
+  }
+  return { ...ready, warnings, folder, file: resolve(file) };
 }
 
 // Fills in what was left out and lays scenes and cards on one timeline.

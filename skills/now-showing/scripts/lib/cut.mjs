@@ -3,7 +3,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { NsError, EXIT } from './errors.mjs';
 import { probe, run } from './ffmpeg.mjs';
+import { sha256, sha256File } from './out.mjs';
 import { assertComplete, framesOf, shootingSettings } from './shoot.mjs';
+
+// Stands for all pictures of a film in their order.
+export const digestOf = (checksums) => sha256(checksums.join('\n'));
 
 export async function cut(plan, out, { preview = false, crf = 18, maxMb = null, say = () => {} } = {}) {
   const { folder, files } = assertComplete(plan, out, preview);
@@ -31,23 +35,31 @@ export async function cut(plan, out, { preview = false, crf = 18, maxMb = null, 
       args.push('-map', '1:a:0', '-af', `volume=${audio.volume ?? 1},apad,atrim=0:${seconds},afade=t=out:st=${seconds - fade}:d=${fade}`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000');
     }
     args.push('-t', String(seconds), '-movflags', '+faststart', work);
-    const feed = (async function* pictures() { for (const { file } of files) yield readFileSync(out.path(folder, file)); }());
+    const checksums = [];
+    const feed = (async function* pictures() {
+      for (const { file } of files) { const picture = readFileSync(out.path(folder, file)); checksums.push(sha256(picture)); yield picture; }
+    }());
     await run('ffmpeg', args, { feed });
+    return digestOf(checksums);
   };
   let quality = crf;
   try {
-    await encode(quality);
+    let frames = await encode(quality);
     while (maxMb && statSync(work).size > maxMb * 1e6) {
       if (quality >= 40) throw new NsError(`The film does not fit into ${maxMb} MB.`, { next: 'Allow more with --max-mb or make the trailer shorter.' });
-      quality = Math.min(40, quality + 2);
+      // Four to six steps of crf halve the file. Go most of the way at once, but not past the best fit.
+      quality = Math.min(40, quality + Math.max(1, Math.floor(4 * Math.log2(statSync(work).size / (maxMb * 1e6)))));
       say(`Larger than ${maxMb} MB, trying again with crf ${quality}.`);
-      await encode(quality);
+      frames = await encode(quality);
     }
     const film = await probe(work);
     const wrong = checkFilm(film, { frames: files.length, width, height, seconds, fps, audio: Boolean(audio) });
     if (wrong.length) throw new NsError(`The finished file is not what was asked for: ${wrong.join('; ')}.`, { next: 'Run "cut" again. If it stays wrong, update ffmpeg.' });
     out.copy(work, join(folder, preview ? 'preview.mp4' : 'trailer.mp4'));
-    if (!preview) out.copy(out.path(folder, posterFrame(plan)), join(folder, 'poster.jpg'));
+    if (!preview) {
+      out.copy(out.path(folder, posterFrame(plan)), join(folder, 'poster.jpg'));
+      out.json(join(folder, 'cut.json'), { film: sha256File(target), frames, crf: quality });   // "proof" checks both
+    }
     return { file: target, crf: quality, ...film };
   } finally { out.remove(join(folder, '.cut.mp4')); }
 }

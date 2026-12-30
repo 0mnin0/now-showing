@@ -2,7 +2,9 @@
 import { accessSync, constants, existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openDoor } from './door.mjs';
 import { NsError, EXIT } from './errors.mjs';
+import { createGate } from './net.mjs';
 
 export async function loadPlaywright() {
   try {
@@ -56,7 +58,8 @@ export function findChrome({ env = process.env, platform = process.platform } = 
   });
 }
 
-export async function launchBrowser({ gpu = false, sandbox } = {}) {
+// `local` opens the way to this computer and private networks; without it everything goes through the door.
+export async function launchBrowser({ gpu = false, local = false, gate, door: doorOptions, sandbox, signals = true } = {}) {
   const chromium = await loadPlaywright();
   const executablePath = findChrome();
   const root = process.platform === 'linux' && process.getuid?.() === 0;
@@ -78,14 +81,23 @@ export async function launchBrowser({ gpu = false, sandbox } = {}) {
   ];
   if (!gpu) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
     '--disable-gpu-compositing');            // without a graphics card the detour over a driver only costs time
+  let door = null;
+  if (!local) {
+    door = await openDoor(gate ?? createGate(), doorOptions);
+    args.push(`--proxy-server=http://127.0.0.1:${door.port}`, '--proxy-bypass-list=<-loopback>',
+      '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-quic');   // video calls and QUIC would go around it
+  }
   try {
-    return await chromium.launch({
+    const browser = await chromium.launch({
       executablePath,
       headless: true,
       chromiumSandbox: sandbox ?? !(root || process.env.NS_NO_SANDBOX === '1'),
-      args,
+      args, handleSIGINT: signals, handleSIGTERM: signals, handleSIGHUP: signals,
     });
+    browser.once('disconnected', () => door?.close());
+    return browser;
   } catch (error) {
+    door?.close();
     const text = String(error.message);
     const sandboxTrouble = /sandbox/i.test(text) && !/no-sandbox/.test(text);
     throw new NsError(`Chrome did not start (${executablePath}).`, {
@@ -93,7 +105,7 @@ export async function launchBrowser({ gpu = false, sandbox } = {}) {
         ? 'This system does not let Chrome build its sandbox. Inside a container you trust, set NS_NO_SANDBOX=1 and try again.'
         : 'Start Chrome once by hand to see whether it works, or set CHROME_PATH to another Chrome or Chromium.',
       exit: EXIT.missing,
-      details: text.split('\n').slice(0, 12).join('\n'),
+      details: text.split('\n').filter((line) => line.trim() && !/<launching>|^\s*- --|--[a-z-]+=.*--[a-z-]+=/.test(line)).slice(0, 6).join('\n'),
     });
   }
 }

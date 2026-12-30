@@ -30,13 +30,13 @@ All times are seconds. All distances are CSS pixels of the page window. Every sc
 | `url` | the page, `http` or `https` | required |
 | `format` | `16:9` (1920 x 1080), `4:5` (1080 x 1350), `9:16` (1080 x 1920) | `16:9` |
 | `fps` | 24, 25, 30, 50 or 60 | 30 |
-| `scale` | picture pixels per page pixel. 2 means a 540 pixel wide window in a 1080 pixel wide film, so an upright film shows the phone layout with readable text | 1 for 16:9, else 2 |
+| `scale` | picture pixels per page pixel. 2 means a 540 pixel wide window in a 1080 pixel wide film, so an upright film shows the phone layout with readable text. It must divide the picture into whole pixels: 1, 1.2, 1.25, 1.5, 2, 2.5 and 3 do | 1 for 16:9, else 2 |
 | `locale` | language the page is asked for | `en-US` |
 | `ready` | when the page counts as ready, see below | `{ "wait": 1.5 }` |
 | `hide` | list of CSS selectors to make invisible | none |
 | `scenes`, `cards` | see below | |
 | `order` | the ids of scenes and cards in the order of the film. Cuts between them are hard | required |
-| `cardStyle` | `background`, `color` (like `#1a2b3c`), `font`, `weight`, `uppercase` | taken from the page's main heading |
+| `cardStyle` | `background`, `color` (like `#1a2b3c`), `font`, `weight`, `uppercase`. A colour that would be hard to read on the background is replaced, with a warning | taken from the page's main heading |
 | `audio` | `file` (relative to the plan), `volume` (1 is unchanged), `fadeOut` (1.5) | silent |
 | `poster` | `scene` and `at` (seconds into it) for `poster.jpg` | middle of the first scene |
 
@@ -68,7 +68,7 @@ plus `wait`: seconds to let pass there before the camera runs. Leave it out to f
 | `push` | `element`, `zoom` (1.05 to 3, default 1.5), `ease` | Moves slowly closer. The page is drawn larger, so it stays sharp. It costs more time per frame. |
 | `wheel` | `at` (list of seconds), `delta` (120) | Turns the wheel one notch at each of these moments. For pages of the kind `wheel`. |
 | `pointer` | `path`: list of `{ "at": 0, "x": 0.2, "y": 0.5 }`, x and y from 0 to 1 | Moves the mouse, for hover effects. The arrow itself is not in the picture. |
-| `click` | `element`, `at` (0.5), `confirmed` | Clicks once. Needs `"confirmed": true`, which only the user can give. Form fields, submit buttons and downloads are refused. |
+| `click` | `element`, `at` (0.5, or the middle of a shorter scene), `confirmed` | Clicks once. Needs `"confirmed": true`, which only the user can give. Form fields, submit buttons and downloads are refused. |
 
 `ease` is `inOut` (default), `out` or `linear`.
 
@@ -78,4 +78,4 @@ plus `wait`: seconds to let pass there before the camera runs. Leave it out to f
 
 ## What is filmed again after a change
 
-Changing a scene or card films only that one again. Changing `url`, `format`, `fps`, `scale`, `hide` or `locale` films everything again. Changing `order`, `audio` or `poster` needs only `cut` and `proof`.
+Changing a scene or card films only that one again. Changing `url`, `format`, `fps`, `scale`, `hide`, `locale` or the general `ready`, and switching `--gpu` on or off, films everything again. Changing `cardStyle` films the cards again. Changing `order`, `audio` or `poster` needs only `cut` and `proof`. `--fresh` films everything again without a change, for example because the website itself is different now.

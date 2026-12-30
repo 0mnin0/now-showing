@@ -21,7 +21,7 @@ export async function doctor() {
       const browser = await launchBrowser({ gpu: true });
       try {
         const { renderer, gpu } = await describeRenderer(browser);
-        return `Chrome ${browser.version()}, ${gpu ? `graphics card available with --gpu (${renderer})` : 'no graphics card found, pictures are drawn in software (slower, same result)'}`;
+        return `Chrome ${browser.version()}, ${gpu ? `graphics card available with --gpu (${renderer})` : 'no graphics card found, pictures are drawn in software (slower)'}`;
       } finally { await browser.close(); }
     });
   }

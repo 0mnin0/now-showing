@@ -26,6 +26,7 @@ test('a scrolling page: kind, banner, planted instruction, suggestions, contact 
   assert.ok(!site.seen.some((r) => r.method !== 'GET'), 'nothing was submitted');
   const report = JSON.parse(readFileSync(json.files.report, 'utf8'));
   assert.ok(report.text.includes('Clocks that follow the moon'));
+  assert.ok(report.headings.some((h) => h.selector === '#clocks' && h.text === 'Three clocks, one moon' && h.top > 100), JSON.stringify(report.headings));
 });
 
 test('a page that handles the wheel itself', async (t) => {

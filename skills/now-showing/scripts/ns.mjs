@@ -11,13 +11,13 @@ import { VERSION } from './lib/version.mjs';
 const FLAGS = {
   help: { type: 'boolean', short: 'h' }, version: { type: 'boolean' }, json: { type: 'boolean' },
   out: { type: 'string' }, gpu: { type: 'boolean' }, local: { type: 'boolean' }, 'i-may-film-this': { type: 'boolean' },
-  format: { type: 'string' }, jobs: { type: 'string' }, estimate: { type: 'boolean' }, background: { type: 'boolean' },
+  format: { type: 'string' }, jobs: { type: 'string' }, estimate: { type: 'boolean' }, fresh: { type: 'boolean' }, background: { type: 'boolean' },
   opening: { type: 'string' }, stops: { type: 'string' }, notches: { type: 'string' }, hide: { type: 'string', multiple: true }, locale: { type: 'string' },
   crf: { type: 'string' }, 'max-mb': { type: 'string' }, preview: { type: 'boolean' },
   verify: { type: 'boolean' }, 'video-only': { type: 'boolean' }, wait: { type: 'string' },
 };
 const COMMON = ['help', 'json', 'out'];
-const FILMING = ['gpu', 'local', 'i-may-film-this', 'format', 'jobs', 'background'];
+const FILMING = ['gpu', 'local', 'i-may-film-this', 'format', 'jobs', 'fresh', 'background'];
 const COMMANDS = {
   doctor: { use: 'doctor', what: 'Checks Node, playwright-core, Chrome, ffmpeg and ffprobe, and says how to get what is missing.', flags: [] },
   scout: {
@@ -35,8 +35,8 @@ const COMMANDS = {
 const EXPLAIN = {
   help: ['', 'show this help'], json: ['', 'print the result as JSON'], out: ['<folder>', 'output folder (default ./now-showing-out)'],
   gpu: ['', 'use the graphics card instead of software drawing'], local: ['', 'allow localhost and private network addresses'],
-  'i-may-film-this': ['', 'confirm, once per address, that you may film this site'], format: ['<f>', '16:9, 4:5 or 9:16 (default: from the plan, or 16:9)'],
-  jobs: ['<n>', 'scenes filmed at the same time (default 2)'], estimate: ['', 'measure three frames, say how long the shoot will take, and stop'],
+  'i-may-film-this': ['', 'confirm that you may film this site; once per address and output folder'], format: ['<f>', '16:9, 4:5 or 9:16 (default: from the plan, or 16:9)'],
+  jobs: ['<n>', 'scenes filmed at the same time (default 2)'], estimate: ['', 'measure three frames, say how long the shoot will take, and stop'], fresh: ['', 'film everything again, for example after the website has changed'],
   background: ['', 'keep filming after this command returns; watch it with "status"'],
   opening: ['<s>', 'seconds of the opening to look at (default 4)'], stops: ['<n>', 'places to look at, at most (default 24)'],
   notches: ['<n>', 'wheel notches between two places on pages that handle the wheel themselves (default 1)'],
@@ -56,7 +56,7 @@ function help(command) {
 Usual order: doctor, scout, write trailer.json, check, preview, shoot, cut, proof.
 "node ns.mjs <command> --help" shows the options of a command.\n
 Exit codes: 0 done, 1 failed, 2 mistake in the command or plan, 3 something is not installed,
-4 not allowed, 5 address not reachable.\n`;
+4 not allowed, 5 address not reachable, 130 stopped by you.\n`;
 }
 
 const number = (flags, name, fallback, min, max, whole = false) => {
@@ -67,6 +67,8 @@ const number = (flags, name, fallback, min, max, whole = false) => {
   }
   return value;
 };
+
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 async function main() {
   const command = process.argv[2];
@@ -104,8 +106,8 @@ async function main() {
     if (flags.format !== undefined && !Object.hasOwn(FORMATS, flags.format)) throw new NsError(`"${flags.format}" is not a format.`, { next: `Use one of ${Object.keys(FORMATS).join(', ')}.`, exit: EXIT.usage });
     return flags.format;
   };
-  const cutOptions = () => ({ crf: number(flags, 'crf', 18, 0, 40, true), maxMb: number(flags, 'max-mb', null, 0.1, 10000), say });
-  const warn = (warnings) => (warnings.length ? `\nWarnings:\n${warnings.map((w) => `  scene ${w.scene}: ${w.text}`).join('\n')}` : '');
+  const cutOptions = () => ({ crf: number(flags, 'crf', 18, 1, 40, true), maxMb: number(flags, 'max-mb', null, 0.1, 10000), say });
+  const warn = (warnings) => (warnings.length ? `\nWarnings:\n${warnings.map((w) => `  ${w.scene ? `scene ${w.scene}: ` : ''}${w.text}`).join('\n')}` : '');
 
   if (name === 'doctor') {
     const { doctor } = await import('./lib/doctor.mjs');
@@ -131,7 +133,7 @@ async function main() {
     const files = { sheet: out.path('contact-sheet.jpg'), report: out.path('scout.json') };
     const kinds = { scroll: 'The page scrolls.', wheel: 'The page handles the mouse wheel itself: use "wheel" positions and moves.', still: 'The page neither scrolls nor listens to the wheel.' };
     finish({ files, kind: report.kind, suggestions: report.suggestions, hide: report.hide, fixedElements: report.fixedElements, instructionsOnPage: report.instructionsOnPage, warnings: report.warnings, seconds: report.seconds },
-      [kinds[report.kind], `${report.suggestions.length} suggestions from ${report.places} places in ${report.seconds} s.`,
+      [kinds[report.kind], `${count(report.suggestions.length, 'suggestion')} from ${count(report.places, 'place')} in ${report.seconds} s.`,
         `Look at: ${show(files.sheet)}`, `Details: ${show(files.report)}`,
         ...(report.hide.length ? [`Suggested for "hide": ${report.hide.map((h) => `${h.selector} (${h.kind})`).join(', ')}`] : []),
         ...(report.fixedElements.length ? [`Always on screen: ${report.fixedElements.map((h) => h.selector).join(', ')}`] : []),
@@ -144,7 +146,7 @@ async function main() {
     const plan = await needPlan();
     const rows = plan.timeline.map((e) => ({ id: e.id, kind: e.kind, from: e.first / plan.fps, seconds: e.frames / plan.fps, frames: e.frames, what: e.kind === 'card' ? [e.text, e.small].filter(Boolean).join(' / ') : e.move.type }));
     finish({ format: plan.format, seconds: plan.seconds, frames: plan.totalFrames, cuts: rows.length - 1, timeline: rows, warnings: plan.warnings },
-      `${plan.plan.url}\n${plan.format}, ${plan.width} x ${plan.height}, ${plan.fps} frames per second, ${plan.seconds.toFixed(1)} s, ${plan.totalFrames} frames, ${rows.length - 1} cuts\n
+      `${plan.plan.url}\n${plan.format}, ${plan.width} x ${plan.height}, ${plan.fps} frames per second, ${plan.seconds.toFixed(1)} s, ${plan.totalFrames} frames, ${count(rows.length - 1, 'cut')}\n
 ${rows.map((r) => `${r.from.toFixed(1).padStart(6)} s  ${r.seconds.toFixed(1).padStart(4)} s  ${r.kind === 'card' ? 'card ' : 'scene'}  ${r.id.padEnd(16)} ${r.what}`).join('\n')}${plan.plan.audio ? `\n\nSound: ${plan.plan.audio.file}` : ''}
 ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).join('')}`);
     return;
@@ -164,13 +166,14 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
       if (!progress) throw new NsError(`Nothing has been filmed in "${out.root}" yet.`, { next: 'Run "preview" or "shoot" first, or give the folder with --out.' });
       if (progress.state === 'running' && !alive(progress.pid)) progress.state = 'interrupted';
       if (progress.state !== 'running' || Date.now() >= limit) {
-        const { readable } = await import('./lib/shoot.mjs');
+        const { timeLeft } = await import('./lib/shoot.mjs');
         const words = {
-          running: `${progress.step ?? 'filming'}${progress.scene ? ` scene "${progress.scene}"` : ''}${progress.approaching ? `, on the way to scene "${progress.approaching.scene}" (${progress.approaching.percent}%)` : ''}, about ${readable(progress.secondsLeft)} left`, done: 'finished', estimated: 'measured, not finished',
+          running: `${progress.step ?? 'filming'}${progress.scene ? ` scene "${progress.scene}"` : ''}${progress.approaching ? `, on the way to scene "${progress.approaching.scene}" (${progress.approaching.percent}%)` : ''}, ${timeLeft(progress.secondsLeft)}`, done: 'finished',
           interrupted: 'interrupted. Run the same command again, it continues where it stopped', failed: `stopped: ${progress.error}`,
         };
-        finish(progress, `${progress.what} ${progress.format}: ${progress.done} of ${progress.total} frames, ${words[progress.state]}`);
-        if (progress.state === 'failed') process.exitCode = EXIT.failed;
+        const broken = progress.state === 'failed' || progress.state === 'interrupted';
+        finish({ ok: !broken, ...progress }, `${progress.what} ${progress.format}: ${progress.done} of ${progress.total} frames, ${words[progress.state]}`);
+        if (broken) process.exitCode = EXIT.failed;
         return;
       }
       await new Promise((next) => { setTimeout(next, 1000); });
@@ -188,7 +191,7 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
       [file] = found;
     }
     const result = await verifyProof(file, { videoOnly: flags['video-only'] });
-    finish(result, `The proof is right: ${result.total} frames, ${result.website} from the website, ${result.cards} title cards, ${result.cuts} cuts. ${result.framesChecked ? `${result.framesChecked} frame checksums and the film match.` : 'The film matches; the frames were not checked.'}`);
+    finish(result, `The proof is right: ${result.total} frames, ${result.website} from the website, ${count(result.cards, 'title card')}, ${count(result.cuts, 'cut')}. ${result.framesChecked ? `${result.framesChecked} frame checksums and the film match.` : 'The film matches; the frames were not checked.'}`);
     return;
   }
 
@@ -205,7 +208,7 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
   };
   const filmLine = (film) => `${show(film.file)}: ${film.width} x ${film.height}, ${film.frames} frames, ${film.seconds.toFixed(1)} s, ${(film.bytes / 1e6).toFixed(1)} MB`;
   const doProof = async () => { const { writeProof } = await import('./lib/proof.mjs'); return writeProof(plan, out); };
-  const proofLine = ({ proof, files }) => `${show(files.markdown)}: ${proof.frames.total} frames, ${proof.frames.website} from the website, ${proof.frames.cards} title cards, ${proof.cuts} cuts${warn(proof.warnings)}`;
+  const proofLine = ({ proof, files }) => `${show(files.markdown)}: ${proof.frames.total} frames, ${proof.frames.website} from the website, ${proof.frames.cards} of title cards, ${count(proof.cuts, 'cut')}${warn(proof.warnings)}`;
 
   if (name === 'cut') { const film = await doCut(false); finish({ film }, filmLine(film)); return; }
   if (name === 'proof') { const result = await doProof(); const { frameFiles, ...short } = result.proof; finish({ files: result.files, proof: short }, proofLine(result)); return; }
@@ -219,27 +222,29 @@ ${plan.warnings.map((w) => `\nNote, line ${w.line}, ${w.field}: ${w.message}`).j
   if (name === 'all') cutOptions();
   const { run } = await import('./lib/ffmpeg.mjs');
   if (name !== 'shoot') await Promise.all(['ffmpeg', 'ffprobe'].map((program) => run(program, ['-version'])));    // better now than after an hour of filming
-  const { shoot, formatFolder, readable } = await import('./lib/shoot.mjs');
+  const { shoot, formatFolder, pictures, readable } = await import('./lib/shoot.mjs');
 
   if (flags.background) {
     const folder = out.folder(formatFolder(plan, preview));
-    const log = join(folder, 'log.txt');
+    out.lock(formatFolder(plan, preview))();          // somebody else at work here? Then stop before the log is emptied.
+    const log = out.path(formatFolder(plan, preview), 'log.txt');
     const file = openSync(log, 'w');
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2).filter((a) => a !== '--background')], { detached: true, stdio: ['ignore', file, file], windowsHide: true });
     // Until the child writes its own progress, "status" must not show the one from last time.
     out.json(join(formatFolder(plan, preview), 'progress.json'), { state: 'running', pid: child.pid, what: name, step: 'starting', done: 0, total: 0, scene: null, secondsLeft: null, updatedAt: new Date().toISOString() });
     child.unref();
-    finish({ pid: child.pid, log, progress: join(folder, 'progress.json') }, `Filming in the background (process ${child.pid}).\nProgress: node ns.mjs status${flags.out ? ` --out "${flags.out}"` : ''}\nLog: ${show(log)}`);
+    finish({ pid: child.pid, log, progress: join(folder, 'progress.json') }, `Filming in the background (process ${child.pid}).\nProgress: node "${show(fileURLToPath(import.meta.url))}" status${flags.out ? ` --out "${flags.out}"` : ''}\nLog: ${show(log)}\nTo stop it: ${process.platform === 'win32' ? `taskkill /T /F /PID ${child.pid}` : `kill ${child.pid}`}. The same command goes on from there.`);
     return;
   }
 
   const folder = formatFolder(plan, preview);
-  const result = await shoot(plan, out, { gpu: flags.gpu, local: flags.local, jobs, preview, estimateOnly: flags.estimate, more: name !== 'shoot', what: name, say });
+  const result = await shoot(plan, out, { gpu: flags.gpu, local: flags.local, jobs, preview, estimateOnly: flags.estimate, fresh: flags.fresh, more: name !== 'shoot', what: name, say });
   if (flags.estimate) {
-    finish(result, `${result.perFrame ? `${result.perFrame.toFixed(2)} s per frame measured. ` : ''}The shoot will take about ${readable(result.secondsLeft)}, ${jobs} at a time. The measured frames are kept.${warn(result.warnings)}`);
+    finish(result, result.perFrame ? `${result.perFrame.toFixed(2)} s per frame measured. The shoot will take about ${readable(result.secondsLeft)}, ${jobs} at a time.${warn(result.warnings)}`
+      : `All ${result.total} pictures are already there, there is nothing left to film.`);
     return;
   }
-  const taken = `${result.taken} pictures taken in ${readable(result.seconds)}${result.already ? `, ${result.already} were already there` : ''}.${warn(result.warnings)}`;
+  const taken = `${pictures(result.taken)} taken in ${readable(result.seconds)}${result.already ? `, ${result.already} were already there` : ''}.${warn(result.warnings)}`;
   if (name === 'shoot') { finish(result, `${taken}\nNext: cut`); return; }
   const progress = out.read(join(folder, 'progress.json'), {});
   const end = (state) => out.json(join(folder, 'progress.json'), { ...progress, ...state, updatedAt: new Date().toISOString() });

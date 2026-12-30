@@ -48,9 +48,48 @@ for (const [format, folder, width, height] of [['16:9', '16x9', 1920, 1080], ['4
     assert.match(swapped.stderr, /frame 34 is not the one that was counted/);
     const again = await ns(['proof', plan, '--out', out]);
     assert.equal(again.code, 1, 'a new proof is refused as well');
-    assert.match(again.stderr, /not the ones the camera took/);
+    assert.match(again.stderr, /not one the camera took/);
   });
 }
+
+test('the proof holds only for the film that was cut from these pictures', async (t) => {
+  const home = scratch(t); const out = join(home, 'out');
+  const scenes = [{ id: 'one', seconds: 0.2, move: { type: 'hold' } }, { id: 'two', seconds: 0.2, start: { scroll: 700 }, move: { type: 'hold' } }];
+  const plan = (order, more = {}) => writePlan(home, { ...base(), scenes, order, ...more });
+  const does = async (command, file, ...more) => ns([command, file, '--out', out, ...more]);
+  assert.equal((await does('all', plan(['one', 'two']), ...ALLOW)).code, 0);
+
+  const turned = await does('proof', plan(['two', 'one']));
+  assert.equal(turned.code, 1, 'same number of pictures, other order');
+  assert.match(turned.stderr, /other pictures, or in another order[^]*Run "cut" again/);
+  assert.equal((await does('cut', plan(['two', 'one']))).code, 0);
+  assert.equal((await does('proof', plan(['two', 'one']))).code, 0);
+
+  for (const command of ['cut', 'proof']) {
+    const other = await does(command, plan(['two', 'one'], { hide: ['h1'] }));
+    assert.equal(other.code, 1, 'the pictures belong to another plan');
+    assert.match(other.stderr, /another version of the plan/);
+  }
+  // Filmed anew, but the old film is still lying there.
+  const changed = plan(['two', 'one'], { hide: ['#cookie-banner', 'h1', '#nothing-like-this'] });
+  const shot = await does('shoot', changed, '--local');
+  assert.equal(shot.code, 0, shot.stderr);
+  assert.match(shot.stdout + shot.stderr, /"#nothing-like-this" in "hide" matched nothing/);
+  assert.match((await does('proof', changed)).stderr, /Run "cut" again/);
+
+  const estimate = await does('shoot', changed, '--local', '--estimate');
+  assert.match(estimate.stdout, /nothing left to film/);
+  assert.match((await ns(['status', '--out', out])).stdout, /12 of 12 frames, finished/);
+  const fresh = await does('shoot', changed, '--local', '--fresh', '--json');
+  assert.equal(fresh.json.taken, 12);
+
+  // proof.md is what people read, so it is checked too.
+  assert.equal((await does('cut', changed)).code, 0);
+  assert.equal((await does('proof', changed)).code, 0);
+  const readable = join(out, '16x9', 'proof.md');
+  writeFileSync(readable, readFileSync(readable, 'utf8').replace('**12**', '**1200**'));
+  assert.match((await ns(['proof', '--verify', '--out', out])).stderr, /proof\.md does not say/);
+});
 
 test('the same scene twice gives the same pictures', async (t) => {
   const home = scratch(t);

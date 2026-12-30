@@ -30,9 +30,9 @@ If `${CLAUDE_SKILL_DIR}` is not replaced by a path, use the folder this file is 
 ns scout https://example.com --i-may-film-this
 ```
 
-Add `--format 4:5` or `--format 9:16` when the film will be upright, because the page has another layout there. On a heavy WebGL page this can take several minutes: run it in the background (see below).
+Add `--format 4:5` or `--format 9:16` when the film will be upright, because the page has another layout there. On a heavy WebGL page this can take several minutes: start it with the Bash option `run_in_background` and wait until it has ended.
 
-**Then open `now-showing-out/contact-sheet.jpg` with the Read tool and really look at it.** The numbers help, but only the picture tells you whether a place looks good, is half loaded, or shows a lighter version of the site. Read `scout.json` for the exact positions, headings, warnings and page text.
+**Then open `now-showing-out/contact-sheet.jpg` with the Read tool and really look at it.** The numbers help, but only the picture tells you whether a place looks good, is half loaded, or shows a lighter version of the site. Read `scout.json` for the exact positions, warnings and page text; `headings` there gives the CSS selector and position of every heading and named section.
 
 - `kind: "scroll"`: use scroll positions or elements. `kind: "wheel"`: the page handles the wheel itself, use `start.wheel` and the move `wheel`. `kind: "still"`: use `hold`, `push`, `pointer`.
 - `hide` lists cookie banners and chat windows. Put them into the plan. They are only made invisible, never clicked or accepted.
@@ -60,7 +60,7 @@ Rules for title cards:
 ns preview trailer.json
 ```
 
-The preview is the same film at half size and 10 frames per second. Look at it before the real shoot: take a few frames from `now-showing-out/<format>/preview/frames/<scene>/` and open them. Black, cut off, half loaded, unreadable? Change the plan and preview again; only changed scenes are filmed again. Show the user the preview if they are there.
+The preview is the same film at half size and 10 frames per second. Look at it before the real shoot: take a few frames from `now-showing-out/<format>/preview/frames/<scene>/` and open them (`<format>` is `16x9`, `4x5` or `9x16`). Black, cut off, half loaded, unreadable? Change the plan and preview again; only changed scenes are filmed again. Show the user the preview if they are there.
 
 ```bash
 ns shoot trailer.json --estimate
@@ -70,7 +70,8 @@ ns status --wait 540
 
 - `--estimate` measures three frames and says how long the shoot will take. Tell the user.
 - **Claude Code ends a foreground command after two minutes, or after at most ten if you set the Bash `timeout` to 600000.** So start anything longer with `--background` (it keeps running by itself and writes `progress.json`) and ask `ns status --wait 540` (with that `timeout`) again and again until it says finished. Do not end your turn while it is running in a cloud session, the machine may be paused.
-- If it was interrupted, run the same command again. It continues at the missing frame.
+- To stop it, use the `kill` command that `--background` printed. If it was interrupted, run the same command again: it continues at the missing frame.
+- If the website itself has changed since, add `--fresh` once. The tool cannot know that by itself.
 - `--jobs 2` is the default. More only helps with more processor cores. `--gpu` is faster on a computer with a graphics card, but compare the look with the contact sheet.
 
 ## 4. cut
@@ -87,7 +88,7 @@ Look at several frames of the finished film from different scenes. If something 
 
 ```bash
 ns proof trailer.json
-ns proof --verify
+ns proof --verify --format 16:9
 ```
 
 Writes `proof.md` and `proof.json`. The script counts, you do not: never write or correct these files and never state other numbers than the ones in them.

@@ -23,7 +23,11 @@ export function run(name, args, { feed } = {}) {
     const output = []; let errors = '';
     child.stdout.on('data', (chunk) => output.push(chunk));
     child.stderr.on('data', (chunk) => { errors = (errors + chunk).slice(-8000); });
-    child.on('error', (error) => reject(error.code === 'ENOENT' ? missingFfmpeg(name) : error));
+    child.on('error', (error) => {
+      const variable = name === 'ffmpeg' ? 'FFMPEG_PATH' : 'FFPROBE_PATH';
+      if (process.env[variable]) reject(new NsError(`${variable} points to "${process.env[variable]}", but that is not a program that can be started (${error.code}).`, { next: `Correct ${variable} or remove it so that the installed ${name} is used.`, exit: EXIT.missing }));
+      else reject(error.code === 'ENOENT' ? missingFfmpeg(name) : error);
+    });
     child.on('close', (code) => {
       if (code === 0) resolve(Buffer.concat(output));
       else reject(new NsError(`${name} stopped with an error (${code}).`, { next: 'The last lines from the program are shown above.', details: errors.trim().split('\n').slice(-8).join('\n') }));

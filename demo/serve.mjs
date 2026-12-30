@@ -12,10 +12,11 @@ const TYPES = {
 export function serve(root, { port = 0, host = '127.0.0.1', routes = {} } = {}) {
   const seen = [];
   const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url, 'http://x');
+    let pathname;
+    try { pathname = decodeURIComponent(new URL(request.url, 'http://x').pathname); } catch { response.writeHead(400).end(); return; }
     seen.push({ method: request.method, path: request.url, host: request.headers.host });
     if (routes[pathname]) { routes[pathname](request, response); return; }
-    const file = normalize(join(root, decodeURIComponent(pathname.endsWith('/') ? `${pathname}index.html` : pathname)));
+    const file = normalize(join(root, pathname.endsWith('/') ? `${pathname}index.html` : pathname));
     let size;
     try {
       if (!file.startsWith(normalize(root) + sep) || !statSync(file).isFile()) throw new Error('no such file');
@@ -42,6 +43,14 @@ export function serve(root, { port = 0, host = '127.0.0.1', routes = {} } = {}) 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { url } = await serve(fileURLToPath(new URL('./site', import.meta.url)), { port: Number(process.argv[2] ?? 4173) });
-  console.log(`The demo site is running at ${url}  (stop it with Ctrl+C)`);
+  const port = Number(process.argv[2] ?? 4173);
+  try {
+    const { url } = await serve(fileURLToPath(new URL('./site', import.meta.url)), { port });
+    console.log(`The demo site is running at ${url}  (stop it with Ctrl+C)`);
+  } catch (error) {
+    console.error(error.code === 'EADDRINUSE'
+      ? `Port ${port} is already in use. Give another one, for example: node demo/serve.mjs ${port + 1}, and write it into "url" in demo/trailer.json.`
+      : `The demo site could not be started: ${error.message}`);
+    process.exitCode = 1;
+  }
 }

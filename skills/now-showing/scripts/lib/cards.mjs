@@ -22,13 +22,19 @@ export function isOnPage(card, lines, url) {
   // Pages that animate their headings cut them into single words or letters, so spaces do not count
   // when several words are compared, or when a word is all that an element says.
   const tight = (s) => plainText(s).replaceAll(' ', '');
-  const pageTight = tight(lines.join(''));
+  let pageTight = '';
+  const edges = new Set([0]);          // where a word begins or ends; a match must not start or stop inside one
+  for (const word of lines.flatMap((line) => plainText(line).split(' '))) { pageTight += word; edges.add(pageTight.length); }
+  const spelled = (letters) => {
+    for (let at = pageTight.indexOf(letters); at >= 0; at = pageTight.indexOf(letters, at + 1)) if (edges.has(at) && edges.has(at + letters.length)) return true;
+    return false;
+  };
   const whole = new Set(lines.map(tight));
   const has = (text) => {
     if (!text) return true;
     const words = plainText(text);
     if (words === plainText(siteOf(url)) || words === plainText(new URL(url).hostname)) return true;
-    return page.includes(` ${words} `) || whole.has(tight(text)) || (words.split(' ').length > 1 && pageTight.includes(tight(text)));
+    return page.includes(` ${words} `) || whole.has(tight(text)) || (words.split(' ').length > 1 && spelled(tight(text)));
   };
   return has(card.text) && has(card.small);
 }
@@ -44,8 +50,9 @@ export async function checkCardTexts(cards, stage, extraLines = []) {
 }
 
 export async function setCard(stage, card, style = {}) {
-  await stage.inMain(raiseCard, { text: card.text, small: card.small ?? '', style });
+  const look = await stage.inMain(raiseCard, { text: card.text, small: card.small ?? '', style });
   await stage.quiet();
+  return look;
 }
 
 export async function showCard(stage, opacity) {
@@ -85,10 +92,12 @@ async function raiseCard({ text, small, style }) {
   if (colour[3] < 255) colour = parse(getComputedStyle(document.body).color);
   if (style.background) background = parse(style.background);
   if (style.color) colour = parse(style.color);
+  let adjusted = null;
   if (contrast(colour, background) < 4.5) {
     const dark = luminance(background) < 0.4;
     if (!style.background) background = dark ? [0, 0, 0] : [255, 255, 255];
     colour = contrast([0, 0, 0], background) > contrast([255, 255, 255], background) ? [0, 0, 0] : [255, 255, 255];
+    adjusted = css(colour);
   }
   const family = style.font || look.fontFamily;
   const weight = style.weight || look.fontWeight;
@@ -120,5 +129,5 @@ async function raiseCard({ text, small, style }) {
     if (block.scrollWidth <= Math.ceil(block.clientWidth) && block.offsetWidth <= innerWidth * 0.84 + 1 && lines <= (innerWidth > innerHeight ? 2 : 3)) break;
   }
   window.__nsCard = { show(opacity) { set(block, { opacity: String(opacity) }); } };
-  return { background: css(background), color: css(colour), family };
+  return { background: css(background), color: css(colour), family, adjusted };
 }

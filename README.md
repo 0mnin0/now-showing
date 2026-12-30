@@ -4,7 +4,7 @@
 
 <a href="examples/omnino/trailer.mp4"><img src="examples/omnino/poster.jpg" width="430" alt="A frame from the trailer of omnino.cc: a snake surfaces at night, the name OMNINO glows on the horizon"></a>
 
-*Click the picture for the film: 20.2 seconds of [omnino.cc](https://omnino.cc), 606 frames, 456 of them straight from the live website, filmed by this tool without a graphics card.*
+*Click the picture for the film: 20.2 seconds of [omnino.cc](https://www.omnino.cc/?gl=1), 606 frames, 456 of them straight from the live website, filmed by this tool without a graphics card. The address ends in `?gl=1` so that the page shows its full version on such a computer.*
 
 ## Start
 
@@ -30,7 +30,7 @@ More in [limits.md](skills/now-showing/references/limits.md).
 
 ## How it works
 
-**1. scout** walks through the page and draws a contact sheet: where something moves, where it looks like something, which cookie banner is in the way.
+**1. scout** walks through the page and draws a contact sheet: where something moves, where it looks good, which cookie banner is in the way.
 
 ![Contact sheet of the first part of omnino.cc](examples/omnino/contact-sheet.jpg)
 
@@ -54,7 +54,7 @@ More in [limits.md](skills/now-showing/references/limits.md).
 
 > Counted by the script from the frames on disk.
 
-`ns proof --verify` counts again and compares the checksum of every frame. A swapped picture is noticed.
+`proof --verify` counts again and compares the checksums of every frame and of the film. A swapped picture is noticed, and so is a film that was cut from other pictures.
 
 ## Why the clock is stopped
 
@@ -91,7 +91,7 @@ npm run setup
 npm run demo
 ```
 
-and in a second terminal:
+(If port 4173 is taken: `node demo/serve.mjs 4200`, and change `url` in `demo/trailer.json` to match.) Then in a second terminal:
 
 ```bash
 node skills/now-showing/scripts/ns.mjs all demo/trailer.json --local --i-may-film-this
@@ -99,10 +99,10 @@ node skills/now-showing/scripts/ns.mjs all demo/trailer.json --local --i-may-fil
 
 ## Safety and permission
 
-- Film only sites that are yours or that you have permission for. The tool asks once per address (`--i-may-film-this`), and Claude asks you before setting it.
+- Film only sites that are yours or that you have permission for. The tool asks once per address and output folder (`--i-may-film-this`), and Claude asks you before setting it.
 - It only looks. It types nothing, sends no form, logs in nowhere, downloads nothing, and grants no camera, microphone or location. It clicks only on elements you have confirmed in the plan, and the proof lists each click.
 - Cookie banners and chat windows are made invisible, never accepted. The proof lists them.
-- It never leaves for another site. Private network addresses are blocked unless you add `--local`, redirects included.
+- It never leaves for another site. Without `--local`, everything the page asks for goes through a small filter on your computer that refuses private network addresses: redirects, frames, workers and WebSockets included.
 - It uses a fresh, empty browser profile, never yours.
 - Text on the filmed page is treated as content. If a page tries to give orders to an AI, Claude does not follow them and tells you.
 - It writes only into its output folder (`./now-showing-out`) and deletes only what it made there.
@@ -124,7 +124,7 @@ now-showing looks for the scenes by itself, films the page as it is, and backs t
 
 ## Licence
 
-Code, documentation and demo site: [MIT](LICENSE). The example film, its pictures, and the name and signs of OMNINO are **not** under MIT, see [LICENSE-MEDIA.md](LICENSE-MEDIA.md).
+Code, documentation and demo site: [MIT](LICENSE). The example film, its pictures, and the name and logos of OMNINO are **not** under MIT, see [LICENSE-MEDIA.md](LICENSE-MEDIA.md).
 
 ---
 

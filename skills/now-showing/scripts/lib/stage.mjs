@@ -142,7 +142,9 @@ export class Stage {
           next: 'If that site is yours or you may film it, use its address directly.', exit: EXIT.refused,
         });
       }
-      const code = /net::(\w+)/.exec(error.message)?.[1] || (/Timeout/.test(error.message) ? 'no answer in time' : 'unknown reason');
+      const known = /net::(\w+)/.exec(error.message)?.[1];
+      const code = (await this.gate.look?.(new URL(this.url).hostname))?.verdict === 'unknown' ? 'this name was not found'
+        : /TUNNEL|HTTP_RESPONSE_CODE/.test(known) ? 'no connection to the server' : known || (/Timeout/.test(error.message) ? 'no answer in time' : 'unknown reason');
       throw new NsError(`${this.url} could not be opened (${code}).`, {
         next: 'Check the address in a normal browser and your internet connection, then run the command again.', exit: EXIT.unreachable,
       });
@@ -165,7 +167,7 @@ export class Stage {
   async badSelectors() {
     for (const selector of this.settings.hide) {
       const fine = await this.page.evaluate((s) => { try { document.querySelector(s); return true; } catch { return false; } }, selector);
-      if (!fine) throw new NsError(`"${selector}" in "hide" is not a valid CSS selector.`, { next: 'Correct it in trailer.json.', exit: EXIT.usage });
+      if (!fine) throw new NsError(`"${selector}" in "hide" is not a valid CSS selector.`, { next: 'Correct it, in trailer.json or after --hide.', exit: EXIT.usage });
     }
   }
 
@@ -251,6 +253,12 @@ export class Stage {
     });
   }
 
+  // Links to other sites that a click hit are stopped inside the page; they belong in the warnings too.
+  async collectStopped() {
+    const links = await this.inMain(() => window.__nsStopped.splice(0)).catch(() => []);
+    for (const url of new Set(links)) this.refused.push({ url, reason: 'another site or window', main: true });
+  }
+
   // What scrolls: the page itself, a box inside it, or nothing (then the page listens to the wheel or stands still).
   async scroller() {
     return this.inMain(() => {
@@ -307,7 +315,7 @@ export class Stage {
     if (box?.invalid) throw new NsError(`"${selector}" is not a valid CSS selector.`, { next: 'Correct it in trailer.json.', exit: EXIT.usage });
     if (!box || !box.width || !box.height) {
       throw new NsError(`Nothing on the page matches "${selector}", or it is not visible at that moment.`, {
-        next: 'Look at scout.json for headings and selectors, or use a scroll position instead.', exit: EXIT.usage,
+        next: 'Look at "headings" in scout.json for selectors, or use a scroll position instead.', exit: EXIT.usage,
       });
     }
     return box;

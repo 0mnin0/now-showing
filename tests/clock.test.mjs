@@ -23,7 +23,7 @@ before(async () => {
       },
     },
   });
-  browser = await launchBrowser();
+  browser = await launchBrowser({ local: true });
 });
 after(async () => { await browser?.close(); await server?.close(); });
 const open = (page, options = {}) => openStage(browser, { url: `${server.url}/${page}`, width: 1000, height: 400, local: true, ...options });

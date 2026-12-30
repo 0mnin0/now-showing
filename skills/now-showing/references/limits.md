@@ -26,7 +26,7 @@ Videos on the page are moved frame by frame. This works for files the installed 
 
 - pages behind a login, a paywall or a bot check. It uses an empty browser profile and never types anything.
 - several pages in one plan. A confirmed click may lead to another page of the same site, but the plan has one address.
-- content in closed shadow trees can be filmed but not addressed by a selector.
+- content in shadow trees (web components) and in frames can be filmed but not addressed by a selector.
 - pages that need the camera, microphone, location or a download.
 
 ## The film itself
@@ -39,4 +39,18 @@ Videos on the page are moved frame by frame. This works for files the installed 
 
 Filming opens the page many times, once per scene and more often for preview and scout. Visitor statistics of the site will count this.
 
-Random numbers on the page are the same in every run (`Math.random` starts from a fixed value), so that an interrupted scene can be continued. The page's date stays at the day the shoot began.
+The capture time in the proof is the sum of all runs in that output folder for this format, repeated scenes included.
+
+Two plans of the same format in one output folder replace each other's scenes and film. Give each its own folder with `--out`.
+
+## Networks
+
+Without `--local`, Chrome reaches the internet only through a filter that the tool starts on your computer. If your network needs a proxy of its own, set `HTTPS_PROXY` (and `HTTP_PROXY`); the filter then uses it. Settings made only in the system or in the browser are not read. Video calls and QUIC connections do not work while filming.
+
+## Programs in unusual places
+
+Chrome, ffmpeg and ffprobe are looked for in their usual places. If yours are elsewhere, set `CHROME_PATH`, `FFMPEG_PATH` and `FFPROBE_PATH` to the program files.
+
+## Repeating
+
+Random numbers on the page are the same in every run (`Math.random` starts from a fixed value), so that an interrupted scene can be continued. The page's date stays at the day the shoot began. If the website has changed in the meantime, use `shoot --fresh`: it films everything again with today's date.

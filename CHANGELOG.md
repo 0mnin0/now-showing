@@ -10,4 +10,5 @@ First version.
 - camera moves: `hold`, `glide`, `push`, `wheel`, `pointer`, `click`
 - `cut` joins scenes and title cards into an H.264 MP4 in 16:9, 4:5 or 9:16 and checks the result
 - `proof` counts frames and checksums, `proof --verify` counts again
+- without `--local`, all traffic of the page passes a filter that refuses private network addresses
 - the skill for Claude Code, a demo site that needs no internet, tests on Ubuntu and Windows
