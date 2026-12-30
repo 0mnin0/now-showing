@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>clock</title><link rel="icon" href="data:,">
+<style>
+  body{margin:0} div{position:absolute;width:20px;height:20px;background:#06c}
+  #css{top:0;animation:go 4s linear infinite} @keyframes go{to{transform:translateX(800px)}}
+  #raf{top:30px} #tr{top:60px;left:0;transition:left 1s linear} #tr.on{left:300px}
+</style>
+<div id="css"></div><div id="raf"></div><div id="tr"></div><b id="n" style="position:absolute;top:120px">0</b>
+<script>
+  let n = 0; setInterval(() => { n++; document.getElementById('n').textContent = n; }, 100);
+  const start = performance.now(); window.rafX = 0;
+  (function go(){ const t = performance.now(); while (window.slow && window.slow()) {} window.rafX = (t - start) * 0.2; raf.style.transform = `translateX(${window.rafX}px)`; requestAnimationFrame(go); })();
+</script>

@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>parts</title><link rel="icon" href="data:,">
+<style>body{margin:0;height:3000px} iframe{border:0;width:300px;height:60px;display:block}</style>
+<iframe id="frame" src="clock.html"></iframe>
+<div id="host"></div>
+<svg id="svg" width="300" height="20"><rect id="rect" width="10" height="10"><animate attributeName="x" from="0" to="300" dur="3s" repeatCount="indefinite"/></rect></svg>
+<video id="video" src="/numbers.webm" muted autoplay></video>
+<script>
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = '<style>i{display:block;width:9px;height:9px;animation:go 3s linear infinite}@keyframes go{to{transform:translateX(300px)}}</style><i></i>';
+  window.shadowX = () => new DOMMatrix(getComputedStyle(root.querySelector('i')).transform).m41;
+  window.ended = 0; video.addEventListener('ended', () => { window.ended++; });
+  window.waapi = document.body.appendChild(Object.assign(document.createElement('u'), { textContent: 'w' }));
+  waapi.style.display = 'block';
+  window.motion = null; window.finishedAt = null;
+  setTimeout(() => { motion = waapi.animate([{ marginLeft: '0px' }, { marginLeft: '100px' }], 1000); motion.finished.then(() => { finishedAt = performance.now(); }); }, 200);
+</script>

@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>warn</title><link rel="icon" href="data:,">
+<style>body{margin:0;height:4000px;font:40px sans-serif} #low{position:absolute;top:3000px}</style>
+<h1>Things the clock cannot reach</h1><img src="moving.gif" width="80" height="80"><canvas id="c" width="80" height="80"></canvas>
+<p id="low">Nothing special down here</p>
+<script>
+  const off = c.transferControlToOffscreen();
+  const worker = new Worker(URL.createObjectURL(new Blob(['onmessage=e=>{const x=e.data.getContext("2d");setInterval(()=>{x.fillStyle="hsl("+Math.random()*360+",90%,50%)";x.fillRect(0,0,80,80)},50)}'])));
+  worker.postMessage(off, [off]);
+</script>

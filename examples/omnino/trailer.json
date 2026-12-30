@@ -1,0 +1,20 @@
+{
+  "url": "https://www.omnino.cc/?gl=1",
+  "format": "16:9",
+  "ready": { "wait": 5.5 },
+  "hide": ["header > button", "a[hreflang=\"de\"]", "button[aria-label^=\"Open the chat\"]"],
+  "scenes": [
+    { "id": "surfacing", "seconds": 3.6, "ready": { "wait": 2.5 }, "move": { "type": "hold" }, "note": "She surfaces, the name lights up on the horizon" },
+    { "id": "approach", "seconds": 3, "start": { "wheel": 5 }, "move": { "type": "wheel", "at": [0.1, 0.5, 0.9, 1.3] }, "note": "First headline of the page" },
+    { "id": "light", "seconds": 2.8, "start": { "wheel": 27, "wait": 0.1 }, "move": { "type": "wheel", "at": [0, 0.35, 0.7, 1.05, 1.4] }, "note": "From the night into the light" },
+    { "id": "letters", "seconds": 3, "start": { "wheel": 34 }, "move": { "type": "wheel", "at": [0.2, 0.7, 1.2, 1.7] }, "note": "Along the wall of letters, second headline" },
+    { "id": "found", "seconds": 2.8, "start": { "wheel": 88 }, "move": { "type": "wheel", "at": [0.1, 0.5, 0.9] }, "note": "A thousand lights" }
+  ],
+  "cards": [
+    { "id": "follow", "text": "Follow her.", "seconds": 1.4, "source": "page" },
+    { "id": "feel", "text": "Web design you can feel.", "seconds": 1.6, "source": "page" },
+    { "id": "end", "text": "OMNINO", "small": "omnino.cc", "seconds": 2, "source": "page" }
+  ],
+  "order": ["surfacing", "follow", "approach", "light", "feel", "letters", "found", "end"],
+  "poster": { "scene": "surfacing", "at": 3 }
+}

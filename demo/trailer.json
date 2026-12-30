@@ -1,0 +1,17 @@
+{
+  "url": "http://localhost:4173/",
+  "ready": { "wait": 0.5 },
+  "hide": ["#cookie-banner"],
+  "scenes": [
+    { "id": "opening", "seconds": 2.2, "move": { "type": "hold" } },
+    { "id": "clocks", "seconds": 2.4, "start": { "element": "#clocks", "offset": -420 }, "move": { "type": "glide", "element": "#clocks", "ease": "out" } },
+    { "id": "curve", "seconds": 2, "start": { "element": "#tide" }, "move": { "type": "hold" } },
+    { "id": "surface", "seconds": 2.2, "start": { "element": "#surface" }, "move": { "type": "push", "element": "#water", "zoom": 1.4 } }
+  ],
+  "cards": [
+    { "id": "one-moon", "text": "Three clocks, one moon", "seconds": 1.4, "source": "page" },
+    { "id": "end", "text": "Low Tide", "small": "Come at low water", "seconds": 1.8, "source": "page" }
+  ],
+  "order": ["opening", "one-moon", "clocks", "curve", "surface", "end"],
+  "poster": { "scene": "opening", "at": 1 }
+}

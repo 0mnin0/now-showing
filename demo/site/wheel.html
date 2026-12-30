@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low Tide, the deck</title>
+<link rel="icon" href="data:,">
+<style>
+  /* A page as tall as its window. It never scrolls; it listens to the mouse wheel itself. */
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font: 800 clamp(44px, 9vw, 170px)/.95 "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.035em; }
+  #deck { height: 100%; will-change: transform; }
+  .sheet { height: 100vh; padding: 9vh 6vw; display: flex; align-items: flex-end; position: relative; overflow: hidden; }
+  .sheet h2 { font: inherit; max-width: 9ch; }
+  .sheet i { position: absolute; right: 8vw; top: 12vh; width: 34vmin; height: 34vmin; border-radius: 50%; background: currentColor; }
+  .sheet:nth-child(1) { background: #10302f; color: #dfe9e4; }
+  .sheet:nth-child(2) { background: #ff5b2e; color: #10302f; }
+  .sheet:nth-child(2) i { border-radius: 50% 50% 0 0; }
+  .sheet:nth-child(3) { background: #dfe9e4; color: #10302f; }
+  .sheet:nth-child(3) i { border-radius: 0 50% 50% 0; }
+  .sheet:nth-child(4) { background: #7fa79c; color: #10302f; }
+  .sheet:nth-child(4) i { height: 8vmin; border-radius: 0; }
+</style>
+</head>
+<body>
+<div id="deck">
+  <section class="sheet"><h2>High water</h2><i></i></section>
+  <section class="sheet"><h2>Falling</h2><i></i></section>
+  <section class="sheet"><h2>Low water</h2><i></i></section>
+  <section class="sheet"><h2>Rising again</h2><i></i></section>
+</div>
+<script>
+  const deck = document.getElementById('deck');
+  let aim = 0; let place = 0;
+  window.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    aim = Math.max(0, Math.min(3, aim + Math.sign(event.deltaY) * 0.5));
+  }, { passive: false });
+  let last = performance.now();
+  (function move(now) {
+    const passed = Math.min(0.1, Math.max(0, now - last) / 1000); last = now;
+    place += (aim - place) * (1 - Math.exp(-passed * 7));
+    deck.style.transform = `translateY(${-place * 100}vh)`;
+    requestAnimationFrame(move);
+  })(last);
+</script>
+</body>
+</html>

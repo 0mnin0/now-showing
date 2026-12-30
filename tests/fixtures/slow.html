@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>slow</title><link rel="icon" href="data:,">
+<style>body{margin:0} div{position:absolute;width:20px;height:20px;background:#c30} #css{animation:go 4s linear infinite} @keyframes go{to{transform:translateX(800px)}} #raf{top:40px}</style>
+<div id="css"></div><div id="raf"></div>
+<script>
+  // performance.now() stands still here, but the time of a performance mark is the real one.
+  const real = () => performance.mark('t').startTime;
+  function burn() { const begin = real(); while (real() - begin < 300) { /* blocks the page for 300 real ms */ } window.burnt = (window.burnt || 0) + 1; }
+  requestAnimationFrame(function go(t) { burn(); raf.style.left = `${t * 0.2}px`; requestAnimationFrame(go); });
+</script>

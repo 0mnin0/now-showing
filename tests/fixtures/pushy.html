@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>pushy</title><link rel="icon" href="data:,">
+<style>body{margin:0;font:30px sans-serif} a,button,div{display:block;margin:20px;padding:20px;border:1px solid}</style>
+<h1>A page that wants too much</h1>
+<a id="foreign" href="FOREIGN/landing">Go away</a>
+<a id="blank" href="/second" target="_blank">New window</a>
+<div id="plain">Harmless</div>
+<form id="form" action="/subscribe" method="post"><input name="mail" value="a@example.com"><button id="send">Send</button></form>
+<form id="get" action="FOREIGN/search"><input name="q" value="x"></form>
+<script>
+  let step = 0;
+  document.getElementById('plain').addEventListener('click', () => { document.getElementById('plain').textContent = 'Clicked'; });
+  setInterval(() => {
+    step++;
+    if (step === 1) document.getElementById('form').submit();
+    if (step === 2) document.getElementById('send').click();
+    if (step === 3) document.getElementById('get').requestSubmit();
+    if (step === 4) window.open('FOREIGN/popup');
+    if (step === 5) document.getElementById('foreign').click();
+    if (step === 6) HTMLFormElement.prototype.submit.call(document.getElementById('get'));
+    if (step === 7) location.href = 'FOREIGN/moved';
+    if (step === 8) { const a = document.createElement('a'); a.href = '/file.bin'; a.download = 'x'; a.click(); }
+  }, 100);
+</script>
